@@ -1,58 +1,68 @@
 @extends('layout')
 
 @section('icerik')
-    <h2>Telekom Donanım Envanteri</h2>
+<div class="card p-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h4 class="fw-bold m-0">📡 Telekom Donanım Envanteri</h4>
+        <a href="/cihaz-form" class="btn btn-primary">+ Yeni Cihaz</a>
+    </div>
     
-    <table style="width: 100%; border-collapse: collapse; margin-top: 20px; background: white;">
-        <thead>
-            <tr style="background-color: #343a40; color: white;">
-                <th style="padding: 12px; border: 1px solid #ddd;">Görsel</th> <th style="padding: 12px; border: 1px solid #ddd;">Seri No (Barkod)</th>
-                <th style="padding: 12px; border: 1px solid #ddd;">Cihaz Modeli</th>
-                <th style="padding: 12px; border: 1px solid #ddd;">Bulunduğu Santral</th>
-                <th style="padding: 12px; border: 1px solid #ddd;">Durum</th>
-                <th style="padding: 12px; border: 1px solid #ddd;">İşlem (Güncelle)</th>
-            </tr>
-            
-        </thead>
-        <tbody>
-            @foreach($tumCihazlar as $cihaz)
+    <div class="table-responsive">
+        <table class="table table-borderless align-middle">
+            <thead class="bg-light">
                 <tr>
-                    <td style="padding: 12px; border: 1px solid #ddd; text-align: center;">
-                        @if($cihaz->fotograf)
-                            <img src="{{ asset('storage/' . $cihaz->fotograf) }}" alt="Cihaz Resmi" style="width: 60px; height: 60px; object-fit: cover; border-radius: 5px; border: 1px solid #ddd;">
-                        @else
-                            <span style="color: #999; font-size: 11px; font-style: italic;">Görsel Yok</span>
-                        @endif
-                    </td>
-
-                    <td style="padding: 12px; border: 1px solid #ddd; font-family: monospace; font-weight: bold;">{{ $cihaz->seri_no }}</td>
-                    <td style="padding: 12px; border: 1px solid #ddd;">
-                        <a href="/cihaz-detay/{{ $cihaz->id }}">{{ $cihaz->isim }}</a>
-                    </td>
-                    <td style="padding: 12px; border: 1px solid #ddd;">{{ $cihaz->bolge->isim }}</td>
-                    
-                    <td style="padding: 12px; border: 1px solid #ddd; text-align: center;">
-                        @if($cihaz->durum == 'Aktif')
-                            <span style="background: #28a745; color: white; padding: 5px 10px; border-radius: 15px; font-size: 12px;">Aktif</span>
-                        @elseif($cihaz->durum == 'Bakımda')
-                            <span style="background: #ffc107; color: black; padding: 5px 10px; border-radius: 15px; font-size: 12px;">Bakımda</span>
-                        @else
-                            <span style="background: #dc3545; color: white; padding: 5px 10px; border-radius: 15px; font-size: 12px;">Arızalı</span>
-                        @endif
-                    </td>
-                    <td style="padding: 12px; border: 1px solid #ddd; text-align: center;">
-                        <form action="/cihaz-guncelle/{{ $cihaz->id }}" method="POST" style="display: flex; gap: 5px; justify-content: center;">
-                            @csrf
-                            <select name="yeni_durum" style="padding: 3px; font-size: 12px;">
-                                <option value="Aktif" {{ $cihaz->durum == 'Aktif' ? 'selected' : '' }}>Aktif</option>
-                                <option value="Bakımda" {{ $cihaz->durum == 'Bakımda' ? 'selected' : '' }}>Bakımda</option>
-                                <option value="Arızalı" {{ $cihaz->durum == 'Arızalı' ? 'selected' : '' }}>Arızalı</option>
-                            </select>
-                            <button type="submit" style="background: #007bff; color: white; border: none; padding: 3px 8px; border-radius: 3px; cursor: pointer; font-size: 12px;">Değiştir</button>
-                        </form>
-                     </td>
+                    <th>Görsel</th> 
+                    <th>Seri No (Barkod)</th>
+                    <th>Cihaz Modeli</th>
+                    <th>Bulunduğu Santral</th>
+                    <th class="text-center">Durum</th>
+                    <th class="text-center">İşlem (Güncelle)</th>
                 </tr>
-            @endforeach
-        </tbody>
-    </table>
+            </thead>
+            <tbody>
+                @foreach($tumCihazlar as $cihaz)
+                    <tr>
+                        <td>
+                            @if($cihaz->fotograf)
+                                <img src="{{ asset('storage/' . $cihaz->fotograf) }}" alt="Cihaz Resmi" style="width: 50px; height: 50px; object-fit: cover; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">
+                            @else
+                                <span class="badge bg-secondary">Görsel Yok</span>
+                            @endif
+                        </td>
+
+                        <td class="fw-bold font-monospace">{{ $cihaz->seri_no }}</td>
+                        
+                        <td class="fw-bold">
+                            <a href="/cihaz-detay/{{ $cihaz->id }}" class="text-decoration-none text-primary">{{ $cihaz->isim }}</a>
+                        </td>
+                        
+                        <td class="text-muted">{{ $cihaz->bolge->isim }}</td>
+                        
+                        <td class="text-center">
+                            @if($cihaz->durum == 'Aktif')
+                                <span class="badge bg-success px-3 py-2">Aktif</span>
+                            @elseif($cihaz->durum == 'Bakımda')
+                                <span class="badge bg-warning text-dark px-3 py-2">Bakımda</span>
+                            @else
+                                <span class="badge bg-danger px-3 py-2">Arızalı</span>
+                            @endif
+                        </td>
+                        
+                        <td class="text-center">
+                            <form action="/cihaz-guncelle/{{ $cihaz->id }}" method="POST" class="d-flex gap-2 justify-content-center">
+                                @csrf
+                                <select name="yeni_durum" class="form-select form-select-sm" style="width: auto;">
+                                    <option value="Aktif" {{ $cihaz->durum == 'Aktif' ? 'selected' : '' }}>Aktif</option>
+                                    <option value="Bakımda" {{ $cihaz->durum == 'Bakımda' ? 'selected' : '' }}>Bakımda</option>
+                                    <option value="Arızalı" {{ $cihaz->durum == 'Arızalı' ? 'selected' : '' }}>Arızalı</option>
+                                </select>
+                                <button type="submit" class="btn btn-sm btn-primary">Değiştir</button>
+                            </form>
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+</div>
 @endsection

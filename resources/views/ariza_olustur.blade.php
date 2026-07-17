@@ -3,55 +3,52 @@
 @section('icerik')
 <div class="row justify-content-center">
     <div class="col-md-8">
-        <div class="card shadow border-0 mt-4">
-            <div class="card-header bg-primary text-white fw-bold py-3">
-                <h4 class="mb-0">📡 Merkez Dispeçer (Ekip Yönlendirme Paneli)</h4>
-            </div>
-            <div class="card-body p-4 bg-light">
-                
-                @if($bekleyenTalepler->isEmpty())
-                    <div class="alert alert-success text-center">
-                        🎉 Havuzda bekleyen hiçbir arıza kaydı bulunmuyor. Tüm sistem stabil.
+        <div class="card p-4 mt-4">
+            <h4 class="fw-bold text-primary mb-4">📡 Merkez Dispeçer (Ekip Yönlendirme Paneli)</h4>
+            
+            @if($bekleyenTalepler->isEmpty())
+                <div class="alert alert-success text-center border-0 shadow-sm" style="border-radius: 10px;">
+                    🎉 Havuzda bekleyen hiçbir arıza kaydı bulunmuyor. Tüm sistem stabil.
+                </div>
+            @else
+                <form action="/ariza-kaydet" method="POST">
+                    @csrf
+                    
+                    <div class="mb-4">
+                        <label class="form-label fw-bold text-dark">1. Havuzdaki Çağrıyı Seçin</label>
+                        <select id="arizaSecim" name="ariza_id" class="form-select form-select-lg" required>
+                            <option value="">-- Bekleyen Bir Arıza Seçin --</option>
+                            @foreach($bekleyenTalepler as $talep)
+                                <option value="{{ $talep->id }}" data-lat="{{ $talep->bolge->lat ?? 0 }}" data-lng="{{ $talep->bolge->lng ?? 0 }}">
+                                    [Kayıt #{{ $talep->id }}] Bölge: {{ $talep->bolge->isim ?? 'Bilinmiyor' }} - Şikayet: {{ Str::limit($talep->sorun_tanimi, 40) }}
+                                </option>
+                            @endforeach
+                        </select>
                     </div>
-                @else
-                    <form action="/ariza-kaydet" method="POST">
-                        @csrf
-                        
-                        <div class="mb-4">
-                            <label class="form-label fw-bold text-dark">1. Havuzdaki Çağrıyı Seçin</label>
-                            <select id="arizaSecim" name="ariza_id" class="form-select form-select-lg border-primary" required>
-                                <option value="">-- Bekleyen Bir Arıza Seçin --</option>
-                                @foreach($bekleyenTalepler as $talep)
-                                    <option value="{{ $talep->id }}" data-lat="{{ $talep->bolge->lat ?? 0 }}" data-lng="{{ $talep->bolge->lng ?? 0 }}">
-                                        [Kayıt #{{ $talep->id }}] Bölge: {{ $talep->bolge->isim ?? 'Bilinmiyor' }} - Şikayet: {{ Str::limit($talep->sorun_tanimi, 40) }}
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
 
-                        <div class="mb-4">
-                            <label class="form-label fw-bold text-dark">2. Yönlendirilecek Ekip (Radara Göre)</label>
-                            <select id="personelSecim" name="user_id" class="form-select form-select-lg border-primary" required>
-                                <option value="">-- Uygun Personeli Seçin --</option>
-                                @foreach($personeller as $p)
-                                    <option value="{{ $p->id }}" data-lat="{{ $p->lat ?? 0 }}" data-lng="{{ $p->lng ?? 0 }}" {{ $p->durum == 'Mesgul' ? 'disabled' : '' }}>
-                                        {{ $p->durum == 'Musait' ? '🟢' : '🔴' }} {{ $p->name }}
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
+                    <div class="mb-4">
+                        <label class="form-label fw-bold text-dark">2. Yönlendirilecek Ekip (Radara Göre)</label>
+                        <select id="personelSecim" name="user_id" class="form-select form-select-lg" required>
+                            <option value="">-- Uygun Personeli Seçin --</option>
+                            @foreach($personeller as $p)
+                                <option value="{{ $p->id }}" data-lat="{{ $p->lat ?? 0 }}" data-lng="{{ $p->lng ?? 0 }}" {{ $p->durum == 'Mesgul' ? 'disabled' : '' }}>
+                                    {{ $p->durum == 'Musait' ? '🟢' : '🔴' }} {{ $p->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
 
-                        <button type="submit" class="btn btn-primary btn-lg w-100 fw-bold shadow-sm">
-                            🚀 Ekibi Seçilen Arızaya Yönlendir
-                        </button>
-                    </form>
-                @endif
-            </div>
+                    <button type="submit" class="btn btn-primary btn-lg w-100">
+                        🚀 Ekibi Seçilen Arızaya Yönlendir
+                    </button>
+                </form>
+            @endif
         </div>
     </div>
 </div>
 
 <script>
+// JavaScript kodların tamamen eskisi gibi, dokunulmadı
 document.getElementById('arizaSecim').addEventListener('change', function() {
     let seciliAriza = this.options[this.selectedIndex];
     let cihazLat = parseFloat(seciliAriza.getAttribute('data-lat'));

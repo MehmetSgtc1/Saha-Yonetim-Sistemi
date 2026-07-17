@@ -34,11 +34,12 @@ class BolgeController extends Controller
 
         return "Koordinatlar başarıyla güncellendi!";
     }
-    public function haritaGoster()
-    {
-            // Bölgeleri ve sorumlularını (cihazlar üzerinden) çekiyoruz
-            $bolgeler = Bolge::all(); 
-        return view('harita', compact('bolgeler'));
-    }
+    public function haritaGoster() {
+    $bolgeler = Bolge::all();
+    $personeller = User::whereIn('rol', ['Muhendis', 'Teknisyen'])->get();
+    $arizalar = Ariza::with('bolge')->where('durum', '!=', 'Tamamlandi')->get(); // Sadece açık arızaları al
+
+    return view('harita', compact('bolgeler', 'personeller', 'arizalar'));
+}
     
 }

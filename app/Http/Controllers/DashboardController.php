@@ -18,15 +18,15 @@ class DashboardController extends Controller {
 
         return view('admin_dashboard', compact('toplamPersonel', 'personeller', 'malzemeler', 'isGecmisi'));
     }
-    public function harita() {
-        // Tüm müdürlükleri/bölgeleri çekiyoruz
-        $bolgeler = \App\Models\Bolge::all();
-        
-        // Sadece sahada olan ve konumu (lat/lng) belli olan personelleri çekiyoruz
-        $personeller = \App\Models\User::whereIn('rol', ['Muhendis', 'Teknisyen'])
-                                       ->whereNotNull('lat')
-                                       ->get();
-                                       
-        return view('harita', compact('bolgeler', 'personeller'));
-    }
+    // app/Http/Controllers/DashboardController.php
+
+public function harita() {
+    $bolgeler = \App\Models\Bolge::all();
+    $personeller = \App\Models\User::whereIn('rol', ['Muhendis', 'Teknisyen'])->get();
+    
+    // Hatanın sebebi burasıydı, $arizalar tanımlı değildi.
+    $arizalar = \App\Models\ArizaTalebi::with('bolge')->where('durum', '!=', 'Tamamlandı')->get();
+
+    return view('harita', compact('bolgeler', 'personeller', 'arizalar'));
+}
 }

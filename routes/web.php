@@ -7,6 +7,7 @@ use App\Http\Controllers\AuthController; // Birazdan üreteceğimiz giriş işle
 use App\Http\Controllers\BolgeController; // Sadece bu satır olmalı, farklı bir namespace varsa sil.
 use App\Http\Controllers\PersonelController;
 use App\Http\Controllers\ArizaController;
+use App\Http\Controllers\DashboardController;
 
 
 // SADECE 1 KERE ÇALIŞTIRACAĞIMIZ KURULUM ROTASI
@@ -71,26 +72,12 @@ Route::middleware('auth')->group(function () {
 
     Route::post('/konum-guncelle', [App\Http\Controllers\ArizaController::class, 'konumGuncelle']);
 
-    // Müşterilerin/Çağrı Merkezinin arıza bildirdiği sayfa
-    Route::get('/cagri-merkezi', function () {
-    $cihazlar = \App\Models\Cihaz::all();
-    return view('cagri_merkezi', compact('cihazlar'));
-    });
+    // Çağrı Merkezi Rotaları
+Route::get('/cagri-merkezi', [ArizaController::class, 'cagriMerkeziIndex']);
+Route::post('/cagri-kaydet', [ArizaController::class, 'cagriKaydet']);
 
-    // Gelen çağrıyı havuza kaydetme işlemi
-    Route::post('/cagri-kaydet', [App\Http\Controllers\ArizaController::class, 'cagriKaydet']);
-
-    Route::get('/cagri-merkezi', function () {
-    $bolgeler = \DB::table('bolgeler')->get();
-    return view('cagri_merkezi', compact('bolgeler'));
-    });
-
-    // Admin Canlı Harita İzleme Ekranı
-Route::get('/harita', [App\Http\Controllers\DashboardController::class, 'harita'])->middleware('auth');
-
-
-
-
+// Harita Rotaları
+Route::get('/harita', [DashboardController::class, 'harita'])->middleware('auth');
 
 
 

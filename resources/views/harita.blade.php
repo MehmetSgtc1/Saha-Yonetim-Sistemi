@@ -4,71 +4,63 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-<div class="row mb-3">
-    <div class="col-md-12">
-        <div class="card shadow border-0">
-            <div class="card-header bg-dark text-white fw-bold d-flex justify-content-between align-items-center py-3">
-                <span>🗺️ Gaziantep Saha Operasyonları - Canlı İzleme Radarı</span>
-                <span class="badge bg-success">Canlı Veri</span>
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card shadow-lg border-0 overflow-hidden">
+            <div class="card-header bg-dark text-white py-3">
+                <span class="fs-5 fw-bold">🗺️ Canlı Saha Operasyon Radarı</span>
             </div>
             <div class="card-body p-0">
-                <div id="map" style="height: 70vh; width: 100%; border-bottom-left-radius: 10px; border-bottom-right-radius: 10px; z-index: 1;"></div>
+                <div id="map" style="height: 75vh; width: 100%;"></div>
             </div>
         </div>
     </div>
 </div>
 
-<div class="row">
-    <div class="col-md-12 text-center text-muted">
-        <small>
-            <b>Harita Lejantı:</b> 
-            <span class="ms-2">🏢 Müdürlükler (Mavi İğne)</span> | 
-            <span class="ms-2" style="color: green;">🟢 Müsait Personel</span> | 
-            <span class="ms-2" style="color: red;">🔴 Görevdeki Personel</span>
-        </small>
-    </div>
-</div>
-
 <script>
-    // 1. Haritayı Başlat ve Gaziantep Merkez Koordinatlarına Odakla
     var map = L.map('map').setView([37.0662, 37.3833], 11);
 
-    // 2. OpenStreetMap Görsellerini Haritaya Döşe
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '© OpenStreetMap contributors',
-        maxZoom: 19
+        attribution: '© OpenStreetMap contributors'
     }).addTo(map);
 
-    // 3. Verileri PHP'den JS'ye GÜVENLİ (JSON) formatında aktar
+    // Verileri aktar
     var bolgeler = @json($bolgeler);
     var personeller = @json($personeller);
+    var arizalar = @json($arizalar); // Controller'ından bu değişkeni gönderdiğinden emin ol
 
-    // 4. BÖLGELERİ HARİTAYA EKLE (Hata Korumalı)
+    // 1. BÖLGELER (Mavi)
     bolgeler.forEach(function(bolge) {
-        if(bolge.lat && bolge.lng) { // Eğer koordinatları varsa ekle
-            L.marker([parseFloat(bolge.lat), parseFloat(bolge.lng)])
-             .addTo(map)
-             .bindPopup("<div class='text-center'><b>🏢 " + bolge.isim + "</b><br>Operasyon Merkezi</div>");
+        if(bolge.lat && bolge.lng) {
+            L.marker([parseFloat(bolge.lat), parseFloat(bolge.lng)]).addTo(map)
+             .bindPopup("<b>🏢 " + bolge.isim + "</b>");
         }
     });
 
-    // 5. PERSONELLERİ HARİTAYA EKLE (Hata Korumalı)
+    // 2. PERSONELLER (Yeşil/Kırmızı)
     personeller.forEach(function(p) {
-        if(p.lat && p.lng) { // Sadece konumu olan personeli haritaya koy
-            var personelRengi = (p.durum === 'Mesgul') ? '#dc3545' : '#198754';
-            
-            L.circleMarker([parseFloat(p.lat), parseFloat(p.lng)], {
-                color: personelRengi,
-                fillColor: personelRengi,
-                fillOpacity: 0.9,
-                radius: 10,
-                weight: 2
+        if(p.lat && p.lng) {
+            var color = (p.durum === 'Mesgul') ? '#dc3545' : '#198754';
+            L.circleMarker([parseFloat(p.lat), parseFloat(p.lng)], { color: color, fillColor: color, fillOpacity: 0.8, radius: 8 })
+             .addTo(map)
+             .bindPopup("<b>👨‍🔧 " + p.name + "</b><br>Durum: " + p.durum);
+        }
+    });
+
+    // 3. YENİ EKLEDİĞİMİZ: AKTİF ARIZALAR (Turuncu Uyarı)
+    arizalar.forEach(function(a) {
+        if(a.bolge && a.bolge.lat && a.bolge.lng) {
+            L.circleMarker([parseFloat(a.bolge.lat), parseFloat(a.bolge.lng)], { 
+                color: '#fd7e14', // Turuncu
+                fillColor: '#fd7e14', 
+                fillOpacity: 0.7, 
+                radius: 12 
             }).addTo(map)
             .bindPopup(
-                "<div class='text-center'>" +
-                "<b>👨‍🔧 " + p.name + "</b><br>" +
-                "<span class='badge bg-secondary mb-1'>" + p.rol + "</span><br>" +
-                "Durum: <b>" + p.durum + "</b>" +
+                "<div class='text-center text-dark'>" +
+                "<b class='text-warning'>⚠️ ARIZA KAYDI</b><br>" +
+                "Kayıt: #" + a.id + "<br>" +
+                "Sorun: " + a.sorun_tanimi + 
                 "</div>"
             );
         }
