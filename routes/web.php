@@ -24,6 +24,9 @@ Route::get('/giris', [AuthController::class, 'girisEkrani'])->name('login');
 Route::post('/giris-yap', [AuthController::class, 'girisYap']);
 Route::get('/kurulum', function () { /* kurulum kodların burada duruyor */ });
 
+Route::get('/cagri-merkezi', [ArizaController::class, 'cagriMerkeziIndex']);
+Route::post('/cagri-kaydet', [ArizaController::class, 'cagriKaydet']);
+
 // 2. KİLİTLİ ROTALAR (Güvenlik Duvarı)
 Route::middleware('auth')->group(function () {
     
@@ -60,6 +63,8 @@ Route::middleware('auth')->group(function () {
     
     Route::post('/ariza-tamamla/{id}', [App\Http\Controllers\ArizaController::class, 'tamamla']);
 
+    Route::post('/ariza-beklet/{id}', [ArizaController::class, 'beklemeyeAl']);
+
     Route::get('/personel-sil/{id}', [App\Http\Controllers\PersonelController::class, 'sil']);
     
     // Admin'in Arıza Atama Sayfası (Formu Gösterme)
@@ -73,11 +78,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/konum-guncelle', [App\Http\Controllers\ArizaController::class, 'konumGuncelle']);
 
     // Çağrı Merkezi Rotaları
-Route::get('/cagri-merkezi', [ArizaController::class, 'cagriMerkeziIndex']);
-Route::post('/cagri-kaydet', [ArizaController::class, 'cagriKaydet']);
 
-// Harita Rotaları
-Route::get('/harita', [DashboardController::class, 'harita'])->middleware('auth');
+    // Harita Rotaları
+    Route::get('/harita', [DashboardController::class, 'harita'])->middleware('auth');
 
 
 

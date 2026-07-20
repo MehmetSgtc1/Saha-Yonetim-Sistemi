@@ -18,8 +18,14 @@
 
                     @if($a->durum == 'Beklemede')
 <!-- ... geri kalan kısım aynı ... -->
-                        <form action="/ariza-basla/{{ $a->id }}" method="POST" enctype="multipart/form-data">
+                        <!-- DİKKAT: forma 'basla-form' class'ını ekledik -->
+                        <form action="/ariza-basla/{{ $a->id }}" method="POST" enctype="multipart/form-data" class="basla-form">
                             @csrf
+                            
+                            <!-- YENİ: JavaScript'in konumu dolduracağı gizli alanlar -->
+                            <input type="hidden" name="lat" class="lat-input">
+                            <input type="hidden" name="lng" class="lng-input">
+
                             <div class="mb-3">
                                 <label class="form-label fw-bold">📷 Başlangıç Fotoğrafı Yükle</label>
                                 <input type="file" name="baslangic_foto" class="form-control" required>
@@ -28,7 +34,7 @@
                                 <label class="form-label fw-bold">⏱️ Tahmini Tamamlanma Süresi (Dakika)</label>
                                 <input type="number" name="tahmini_sure" class="form-control" placeholder="Örn: 45" required>
                             </div>
-                            <button type="submit" class="btn btn-primary btn-lg w-100 fw-bold">🚀 İşe Başla (Durumu Güncelle)</button>
+                            <button type="submit" class="btn btn-primary btn-lg w-100 fw-bold submit-btn">🚀 İşe Başla (Konum Doğrulamalı)</button>
                         </form>
 
                     @elseif($a->durum == 'İşlemde')
@@ -70,6 +76,20 @@
                                 <textarea name="cozum_notu" class="form-control" rows="3" placeholder="Arızayı nasıl giderdiğinizi detaylandırın..." required></textarea>
                             </div>
                             <button type="submit" class="btn btn-success btn-lg w-100 fw-bold">✅ Görevi Başarıyla Bitir ve Raporla</button>
+                            <hr class="my-4">
+                            <!-- İŞİ BEKLEMEYE ALMA FORMU -->
+                            <div class="bg-white p-3 rounded border border-warning shadow-sm">
+                                <h6 class="fw-bold text-warning mb-2">⏸️ İşi Beklemeye Al (Sorun Çıktıysa)</h6>
+                                <p class="small text-muted mb-2">Eğer parça eksiği veya başka bir sorun varsa görevi duraklatın.</p>
+                                
+                                <form action="/ariza-beklet/{{ $a->id }}" method="POST">
+                                    @csrf
+                                    <div class="input-group">
+                                        <input type="text" name="bekleme_sebebi" class="form-control" placeholder="Sebep: Örn. Kablo yetmedi..." required>
+                                        <button type="submit" class="btn btn-warning text-dark fw-bold">Görevi Beklet</button>
+                                    </div>
+                                </form>
+                            </div>
                         </form>
                     @endif
                 </div>
@@ -102,5 +122,42 @@
     } else {
         console.log("Tarayıcı konum özelliğini desteklemiyor.");
     }
+    // İŞE BAŞLA BUTONUNA BASILDIĞINDA ÇALIŞACAK KOD
+document.addEventListener('DOMContentLoaded', function() {
+    const forms = document.querySelectorAll('.basla-form');
+    
+    forms.forEach(form => {
+        form.addEventListener('submit', function(e) {
+            e.preventDefault(); // Formun hemen gitmesini durdur
+
+            const btn = form.querySelector('.submit-btn');
+            const originalText = btn.innerHTML;
+            
+            // Kullanıcıya bilgi veriyoruz
+            btn.innerHTML = '📍 Konum Doğrulanıyor... Lütfen Bekleyin';
+            btn.disabled = true;
+
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(function(position) {
+                    // Konumu aldık, gizli inputlara yazıyoruz
+                    form.querySelector('.lat-input').value = position.coords.latitude;
+                    form.querySelector('.lng-input').value = position.coords.longitude;
+                    
+                    // Artık formu güvenle gönderebiliriz
+                    form.submit(); 
+                }, function(error) {
+                    // Kullanıcı konum izni vermezse veya GPS kapalıysa
+                    alert("⚠️ Konum alınamadı! Lütfen telefonunuzun konum (GPS) özelliğinin açık olduğundan ve tarayıcıya izin verdiğinizden emin olun.");
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                });
+            } else {
+                alert("Tarayıcınız konum özelliğini desteklemiyor.");
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            }
+        });
+    });
+});
 </script>
 @endsection

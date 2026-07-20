@@ -57,20 +57,54 @@ class ArizaController extends Controller
         }
     }
 
-    public function iseBasla(Request $request, $id) {
-        $ariza = ArizaTalebi::find($id);
-        if ($ariza) {
-            $path = $request->file('baslangic_foto')->store('arizalar', 'public');
-            $ariza->update([
-                'baslangic_foto' => $path,
-                'tahmini_sure' => $request->tahmini_sure,
-                'is_baslangic_saati' => Carbon::now(),
-                'durum' => 'İşlemde'
-            ]);
-            auth()->user()->update(['durum' => 'Mesgul']); 
-        }
-        return redirect('/muhendis-paneli');
+    public function iseBasla(Request $request, $id) 
+{
+    $ariza = \App\Models\ArizaTalebi::with('bolge')->findOrFail($id);
+    
+    // 1. MÜHENDİSİN ANLIK KONUMUNU ALIYORUZ
+    $muhendisLat = $request->lat;
+    $muhendisLng = $request->lng;
+    
+    // 2. BÖLGENİN (ARIZANIN) KONUMUNU ALIYORUZ (SENİN SÜTUN İSİMLERİNLE)
+    $bolgeLat = $ariza->bolge->lat;  // Güncellendi!
+    $bolgeLng = $ariza->bolge->lng;  // Güncellendi!
+
+    // KATI KURAL 1: Mühendisten konum gelmediyse (GPS kapalıysa vb.) İZİN VERME
+    if (empty($muhendisLat) || empty($muhendisLng)) {
+        return redirect()->back()->with('hata', '🔒 Güvenlik: Konumunuz alınamadığı için işleme başlanamaz. Lütfen GPS ayarlarınızı kontrol edin.');
     }
+
+    // KATI KURAL 2: Bölgenin konumu sistemde kayıtlı değilse İZİN VERME
+    if (empty($bolgeLat) || empty($bolgeLng)) {
+        return redirect()->back()->with('hata', '🔒 Sistem Hatası: Arıza bölgesinin koordinatları eksik. Lütfen yöneticiye bildirin.');
+    }
+
+    // KATI KURAL 3: Mesafe Hesaplama ve Sınır Kontrolü
+    $mesafe = $this->mesafeHesapla($muhendisLat, $muhendisLng, $bolgeLat, $bolgeLng);
+    
+    // Eğer 2 kilometreden (2000 metre) uzaksa KESİNLİKLE İZİN VERME!
+    if ($mesafe > 2000) {
+        $mesafeKm = round($mesafe / 1000, 1); 
+        return redirect()->back()->with('hata', "🔒 Bölgeye Çok Uzaksınız! (Aranızdaki mesafe: $mesafeKm km). Görevi başlatmak için alana gitmelisiniz.");
+    }
+
+    // --- TÜM GÜVENLİK DUVARLARINI GEÇTİYSE İŞİ BAŞLAT ---
+    $ariza->durum = 'İşlemde';
+    // ... Varsa fotoğraf kaydetme kodların burada kalacak ...
+    $ariza->save();
+
+    return redirect()->back()->with('basari', 'Görevinize başarıyla başladınız. Kolay gelsin!');
+}
+
+// Controller'ın en altına şu Matematiksel Mesafe Hesaplama (Haversine) fonksiyonunu ekle:
+private function mesafeHesapla($lat1, $lon1, $lat2, $lon2) {
+    $dLat = deg2rad($lat2 - $lat1);
+    $dLon = deg2rad($lon2 - $lon1);
+    $a = sin($dLat/2) * sin($dLat/2) + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLon/2) * sin($dLon/2);
+    $c = 2 * asin(sqrt($a));
+    $earthRadius = 6371000; // Dünya yarıçapı (metre)
+    return $earthRadius * $c; // Metre cinsinden döner
+}
 
     public function tamamla(Request $request, $id) 
     {
@@ -118,4 +152,18 @@ class ArizaController extends Controller
         }
         return redirect('/admin-dashboard')->with('success', 'Ekip başarıyla sahaya yönlendirildi.');
     }
+    public function beklemeyeAl(Request $request, $id) 
+{
+    $ariza = \App\Models\ArizaTalebi::findOrFail($id);
+    
+    // Durumu güncelliyoruz
+    $ariza->durum = 'Parça Bekliyor'; 
+    
+    // Neden beklediğini çözüm notuna ön ek ile ekliyoruz
+    $ariza->cozum_notu = "⏳ BEKLETİLİYOR: " . $request->bekleme_sebebi;
+    $ariza->save();
+
+    // İşlem bitince mühendisi kendi sayfasına geri gönderiyoruz
+    return redirect()->back()->with('basari', 'Görev başarıyla beklemeye alındı.');
+}
 }

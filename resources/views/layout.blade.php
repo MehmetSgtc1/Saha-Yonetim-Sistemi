@@ -22,27 +22,29 @@
       <span class="navbar-toggler-icon"></span>
     </button>
 
+    <!-- İç içe geçen hatalı div temizlendi, tek bir menü çerçevesi bırakıldı -->
     <div class="collapse navbar-collapse" id="anaMenu">
-    <!-- Menü Kısmı -->
-<div class="collapse navbar-collapse" id="anaMenu">
-  <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-    <!-- Buraya ekledik -->
-    <li class="nav-item"><a class="nav-link text-white" href="/cagri-merkezi">☎️ Çağrı Merkezi</a></li>
-    
-    <li class="nav-item"><a class="nav-link" href="/cihaz-listesi">Envanter</a></li>
-    <li class="nav-item"><a class="nav-link" href="/harita">Saha Haritası</a></li>
-    
-    @auth
-        @if(strtolower(auth()->user()->rol) == 'admin')
-            <li class="nav-item"><a class="nav-link text-warning" href="/personel">Personel Yönetimi</a></li>
-            <li class="nav-item"><a class="nav-link text-success" href="/ariza-olustur">Arıza Ata</a></li>
-            <li class="nav-item"><a class="nav-link text-danger fw-bold" href="/admin-dashboard">📊 Patron Ekranı</a></li>
-        @elseif(strtolower(auth()->user()->rol) == 'muhendis' || strtolower(auth()->user()->rol) == 'teknisyen')
-            <li class="nav-item"><a class="nav-link text-info" href="/muhendis-paneli">Görevlerim</a></li>
-        @endif
-    @endauth
-  </ul>
-  <!-- ... geri kalan kısım aynı kalabilir ... -->
+      <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+        
+        <li class="nav-item"><a class="nav-link" href="/harita">Saha Haritası</a></li>
+        
+        @auth
+            <!-- SADECE ADMİN GÖREBİLİR -->
+            @if(strtolower(auth()->user()->rol) == 'admin')
+                <!-- Envanter (Cihaz Listesi) tamamen Admin yetkisine alındı -->
+                <li class="nav-item"><a class="nav-link text-white" href="/cihaz-listesi">Saha Envanteri</a></li>
+                
+                <li class="nav-item"><a class="nav-link text-warning" href="/personel">Personel Yönetimi</a></li>
+                <li class="nav-item"><a class="nav-link text-success" href="/ariza-olustur">Arıza Ata</a></li>
+                <li class="nav-item"><a class="nav-link text-danger fw-bold" href="/admin-dashboard">📊 Yönetiim Ekranı</a></li>
+            
+            <!-- SADECE PERSONEL (MÜHENDİS/TEKNİSYEN) GÖREBİLİR -->
+            @elseif(strtolower(auth()->user()->rol) == 'muhendis' || strtolower(auth()->user()->rol) == 'teknisyen')
+                <li class="nav-item"><a class="nav-link text-info" href="/muhendis-paneli">Görevlerim</a></li>
+            @endif
+        @endauth
+      </ul>
+      
       <div class="d-flex text-white align-items-center">
           @auth
             <span class="me-3 fw-bold">👤 {{ auth()->user()->name }}</span>
@@ -54,7 +56,27 @@
     </div>
   </div>
 </nav>
+<!-- SİSTEM BİLDİRİMLERİ (BAŞARI VE HATA MESAJLARI) -->
+<div class="container mt-4">
+    @if(session('basari'))
+        <div class="alert alert-success alert-dismissible fade show shadow-sm fw-bold" role="alert">
+            ✅ {{ session('basari') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
 
+    @if(session('hata'))
+        <div class="alert alert-danger alert-dismissible fade show shadow-sm fw-bold" role="alert">
+            🛑 {{ session('hata') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
+</div>
+<!-- BİLDİRİMLER SONU -->
+
+<div class="container pb-5">
+    @yield('icerik')
+</div>
 <div class="container pb-5">
     @yield('icerik')
 </div>
