@@ -1,96 +1,245 @@
 @extends('layout')
 
 @section('icerik')
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
 <div class="row justify-content-center">
-    <div class="col-md-8">
-        <div class="card p-4 mt-4">
-            <h4 class="fw-bold text-primary mb-4">📡 Merkez Dispeçer (Ekip Yönlendirme Paneli)</h4>
-            
-            @if($bekleyenTalepler->isEmpty())
-                <div class="alert alert-success text-center border-0 shadow-sm" style="border-radius: 10px;">
-                    🎉 Havuzda bekleyen hiçbir arıza kaydı bulunmuyor. Tüm sistem stabil.
-                </div>
-            @else
+    <div class="col-lg-8">
+        <div class="card shadow-sm border-0 mt-4">
+            <div class="card-header bg-success text-white fw-bold fs-5">
+                📍 Arıza Konumu Belirle ve Ekip Ata
+            </div>
+            <div class="card-body p-4">
                 <form action="/ariza-kaydet" method="POST">
                     @csrf
                     
-                    <div class="mb-4">
-                        <label class="form-label fw-bold text-dark">1. Havuzdaki Çağrıyı Seçin</label>
-                        <select id="arizaSecim" name="ariza_id" class="form-select form-select-lg" required>
-                            <option value="">-- Bekleyen Bir Arıza Seçin --</option>
+                    <!-- ÇAĞRI MERKEZİ BAĞLANTISI -->
+                    <div class="mb-4 p-3 bg-light border border-primary rounded shadow-sm">
+                        <label class="form-label fw-bold text-primary">📞 Çağrı Merkezinden Gelen Talebi Seç (Opsiyonel)</label>
+                        <select name="ariza_id" id="ariza_sec" class="form-select border-primary fw-bold">
+                            <option value="">-- Sıfırdan Yeni Bir Arıza Kaydı Oluştur --</option>
                             @foreach($bekleyenTalepler as $talep)
-                                <option value="{{ $talep->id }}" data-lat="{{ $talep->bolge->lat ?? 0 }}" data-lng="{{ $talep->bolge->lng ?? 0 }}">
-                                    [Kayıt #{{ $talep->id }}] Bölge: {{ $talep->bolge->isim ?? 'Bilinmiyor' }} - Şikayet: {{ Str::limit($talep->sorun_tanimi, 40) }}
+                                <option value="{{ $talep->id }}" 
+                                    data-sorun="{{ $talep->sorun_tanimi }}"
+                                    data-il="{{ $talep->il }}"
+                                    data-ilce="{{ $talep->ilce }}"
+                                    data-adres="{{ $talep->acik_adres }}">
+                                    #{{ $talep->id }} - {{ $talep->il }} / {{ $talep->ilce }} (Müşteri Çağrısı)
                                 </option>
                             @endforeach
                         </select>
+                        <small class="text-muted d-block mt-2">💡 Bir çağrı seçerseniz form otomatik dolar. Haritada konumu seçtiğinizde personel mesafeleri güncellenir.</small>
                     </div>
 
+                    <h6 class="fw-bold text-primary mb-3">1. Arıza ve Ekip Bilgileri</h6>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Arıza / Sorun Tanımı</label>
+                        <input type="text" id="input-sorun" name="sorun_tanimi" class="form-control" placeholder="Örn: Fiber optik kablo koptu..." required>
+                    </div>
+
+                    <!-- CANLI MESAFE HESAPLAMALI PERSONEL SEÇİMİ -->
                     <div class="mb-4">
-                        <label class="form-label fw-bold text-dark">2. Yönlendirilecek Ekip (Radara Göre)</label>
-                        <select id="personelSecim" name="user_id" class="form-select form-select-lg" required>
-                            <option value="">-- Uygun Personeli Seçin --</option>
-                            @foreach($personeller as $p)
-                                <option value="{{ $p->id }}" data-lat="{{ $p->lat ?? 0 }}" data-lng="{{ $p->lng ?? 0 }}" {{ $p->durum == 'Mesgul' ? 'disabled' : '' }}>
-                                    {{ $p->durum == 'Musait' ? '🟢' : '🔴' }} {{ $p->name }}
+                        <label class="form-label fw-bold">Atanacak Personel (Mesafe Haritaya Göre Anlık Hesaplanır)</label>
+                        <select name="user_id" id="select-personel" class="form-select fw-bold">
+                            <option value="">-- Henüz Atama Yapma (Sadece Konum Belirle) --</option>
+                            @foreach($personeller as $personel)
+                                <option value="{{ $personel->id }}" 
+                                        data-lat="{{ $personel->lat }}" 
+                                        data-lng="{{ $personel->lng }}"
+                                        data-name="{{ $personel->name }}"
+                                        data-rol="{{ $personel->rol }}"
+                                        data-durum="{{ $personel->durum }}">
+                                    {{ $personel->name }} ({{ $personel->rol }}) - {{ $personel->durum }}
                                 </option>
                             @endforeach
                         </select>
                     </div>
 
-                    <button type="submit" class="btn btn-primary btn-lg w-100">
-                        🚀 Ekibi Seçilen Arızaya Yönlendir
-                    </button>
+                    <hr class="my-4">
+                    
+                    <h6 class="fw-bold text-danger mb-3">2. Hedef Konum Detayları</h6>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Hedef İl</label>
+                            <input type="text" id="input-il" name="il" class="form-control" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Hedef İlçe</label>
+                            <input type="text" id="input-ilce" name="ilce" class="form-control" required>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Arıza Nokta Tipi</label>
+                            <select name="nokta_tipi" class="form-select" required>
+                                <option value="Müşteri Binası">Müşteri Binası</option>
+                                <option value="Saha Dolabı (Tip-7)">Saha Dolabı (Tip-7)</option>
+                                <option value="Saha Dolabı (Tip-23)">Saha Dolabı (Tip-23)</option>
+                                <option value="Fiber Dağıtım Kutusu">Fiber Dağıtım Kutusu</option>
+                                <option value="Ana Trafo">Ana Trafo</option>
+                                <option value="Direk">Direk</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Tam Adres</label>
+                            <textarea id="input-adres" name="acik_adres" class="form-control" rows="2" required></textarea>
+                        </div>
+                    </div>
+
+                    <div class="row border border-warning p-3 rounded bg-light mb-4 mt-2">
+                        <div class="col-12 mb-2 d-flex justify-content-between align-items-center">
+                            <label class="form-label fw-bold text-dark mb-0">🌍 Tam Nokta Seçimi (İnteraktif)</label>
+                            <button type="button" id="btn-koordinat-bul" class="btn btn-warning fw-bold shadow-sm btn-sm px-3">
+                                🔍 Adresi Haritada Bul
+                            </button>
+                        </div>
+                        
+                        <div class="col-12 mb-3">
+                            <div id="secim-haritasi" style="height: 300px; width: 100%; border-radius: 8px; border: 2px solid #ffc107;"></div>
+                        </div>
+                        
+                        <div class="col-md-6 mb-2">
+                            <label class="form-label text-muted small">Enlem (Latitude)</label>
+                            <input type="text" id="input-lat" name="lat" class="form-control fw-bold text-primary" readonly required>
+                        </div>
+                        <div class="col-md-6 mb-2">
+                            <label class="form-label text-muted small">Boylam (Longitude)</label>
+                            <input type="text" id="input-lng" name="lng" class="form-control fw-bold text-primary" readonly required>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-success btn-lg w-100 fw-bold shadow-sm">🚀 Arızayı Kaydet / Gönder</button>
                 </form>
-            @endif
+            </div>
         </div>
     </div>
 </div>
 
 <script>
-// JavaScript kodların tamamen eskisi gibi, dokunulmadı
-document.getElementById('arizaSecim').addEventListener('change', function() {
-    let seciliAriza = this.options[this.selectedIndex];
-    let cihazLat = parseFloat(seciliAriza.getAttribute('data-lat'));
-    let cihazLng = parseFloat(seciliAriza.getAttribute('data-lng'));
-    let personelSelect = document.getElementById('personelSecim');
-    let options = Array.from(personelSelect.options).slice(1);
-
-    if(cihazLat === 0 || cihazLng === 0) return;
-
-    function mesafeHesapla(lat1, lon1, lat2, lon2) {
-        let R = 6371;
-        let dLat = (lat2 - lat1) * Math.PI / 180;
-        let dLon = (lon2 - lon1) * Math.PI / 180;
-        let a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+document.addEventListener("DOMContentLoaded", function() {
+    
+    // HAVERSINE MESAFE HESAPLAMA FONKSİYONU (JavaScript)
+    function mesafeHesaplaKM(lat1, lon1, lat2, lon2) {
+        if(!lat1 || !lon1 || !lat2 || !lon2) return null;
+        var R = 6371; // Dünya yarıçapı (km)
+        var dLat = (lat2 - lat1) * Math.PI / 180;
+        var dLon = (lon2 - lon1) * Math.PI / 180;
+        var a = Math.sin(dLat/2) * Math.sin(dLat/2) +
                 Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
                 Math.sin(dLon/2) * Math.sin(dLon/2);
-        let c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-        return (R * c).toFixed(1);
+        var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+        return R * c; 
     }
 
-    options.forEach(opt => {
-        let pLat = parseFloat(opt.getAttribute('data-lat'));
-        let pLng = parseFloat(opt.getAttribute('data-lng'));
-        let orjinalMetin = opt.text.split(' - ')[0]; 
+    // PERSONEL LİSTESİNDEKİ MESAFELERİ ANLIK GÜNCELLEYEN FONKSİYON
+    function mesafeleriGuncelle() {
+        var faultLat = parseFloat(document.getElementById('input-lat').value);
+        var faultLng = parseFloat(document.getElementById('input-lng').value);
+        var select = document.getElementById('select-personel');
+        
+        if(!faultLat || !faultLng) return;
 
-        if(pLat !== 0 && pLng !== 0 && !opt.disabled) {
-            let km = mesafeHesapla(cihazLat, cihazLng, pLat, pLng);
-            opt.setAttribute('data-km', km);
-            opt.text = orjinalMetin + ` - 🚗 ${km} km uzaklıkta`;
-        } else {
-            opt.setAttribute('data-km', 9999);
-        }
+        Array.from(select.options).forEach(function(option) {
+            if(!option.value) return; // Varsayılan boş seçeneği atla
+
+            var pLat = parseFloat(option.getAttribute('data-lat'));
+            var pLng = parseFloat(option.getAttribute('data-lng'));
+            var pName = option.getAttribute('data-name');
+            var pRol = option.getAttribute('data-rol');
+            var pDurum = option.getAttribute('data-durum');
+
+            if(pLat && pLng) {
+                var mesafe = mesafeHesaplaKM(faultLat, faultLng, pLat, pLng);
+                if(mesafe !== null) {
+                    var mesafeYazisi = mesafe < 1 ? (Math.round(mesafe * 1000) + " metre") : (mesafe.toFixed(1) + " km");
+                    option.text = "📍 [" + mesafeYazisi + " uzaklıkta] " + pName + " (" + pRol + ") - " + pDurum;
+                }
+            } else {
+                option.text = "❓ [GPS Kapalı] " + pName + " (" + pRol + ") - " + pDurum;
+            }
+        });
+    }
+
+    // 1. HARİTA AYARLARI
+    var baslangicLat = 37.0662;
+    var baslangicLng = 37.3833;
+    var map = L.map('secim-haritasi').setView([baslangicLat, baslangicLng], 12);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(map);
+    var marker = L.marker([baslangicLat, baslangicLng], {draggable: true}).addTo(map);
+
+    document.getElementById('input-lat').value = baslangicLat.toFixed(6);
+    document.getElementById('input-lng').value = baslangicLng.toFixed(6);
+
+    // Sayfa açıldığında ilk mesafeleri hesapla
+    mesafeleriGuncelle();
+
+    // 2. İĞNE SÜRÜKLENDİĞİNDE MESAFELERİ ANINDA YENİDEN HESAPLA
+    marker.on('dragend', function (e) {
+        var yeniKonum = marker.getLatLng();
+        document.getElementById('input-lat').value = yeniKonum.lat.toFixed(6);
+        document.getElementById('input-lng').value = yeniKonum.lng.toFixed(6);
+        
+        // Mesafeleri güncelle!
+        mesafeleriGuncelle();
     });
 
-    options.sort((a, b) => parseFloat(a.getAttribute('data-km')) - parseFloat(b.getAttribute('data-km')));
-    
-    personelSelect.innerHTML = '<option value="">-- Uygun Personeli Seçin --</option>';
-    options.forEach((opt, index) => {
-        if(index === 0 && parseFloat(opt.getAttribute('data-km')) !== 9999) {
-            opt.text += " (📍 EN YAKIN EKİP)";
+    // 3. ADRESİ BUL BUTONUNA BASILDIĞINDA MESAFELERİ YENİDEN HESAPLA
+    document.getElementById('btn-koordinat-bul').addEventListener('click', function() {
+        const il = document.getElementById('input-il').value.trim();
+        const ilce = document.getElementById('input-ilce').value.trim();
+        const adres = document.getElementById('input-adres').value.trim();
+
+        if(!il || !ilce) { alert("⚠️ Lütfen İl ve İlçe doldurun!"); return; }
+
+        const btn = this; const originalText = btn.innerHTML;
+        btn.innerHTML = '⏳ Aranıyor...'; btn.disabled = true;
+
+        fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(adres + ", " + ilce + ", " + il + ", Turkey")}&limit=1`)
+            .then(res => res.json())
+            .then(data => {
+                if(data.length > 0) {
+                    var lat = parseFloat(data[0].lat); var lon = parseFloat(data[0].lon);
+                    document.getElementById('input-lat').value = lat.toFixed(6);
+                    document.getElementById('input-lng').value = lon.toFixed(6);
+                    
+                    var yeniNokta = new L.LatLng(lat, lon);
+                    marker.setLatLng(yeniNokta); map.flyTo(yeniNokta, 16);
+                    
+                    // Mesafeleri güncelle!
+                    mesafeleriGuncelle();
+
+                    btn.classList.replace('btn-warning', 'btn-success');
+                    btn.innerHTML = '✅ Bölge Bulundu!';
+                    setTimeout(() => { btn.classList.replace('btn-success', 'btn-warning'); btn.innerHTML = originalText; }, 3000);
+                } else { alert("🛑 Tam konum bulunamadı, lütfen haritadan manuel işaretleyin."); btn.innerHTML = originalText; }
+            }).finally(() => { btn.disabled = false; });
+    });
+
+    // 4. ÇAĞRI SEÇİLİNCE FORMU DOLDUR VE MESAFELERİ YENİDEN HESAPLA
+    document.getElementById('ariza_sec').addEventListener('change', function() {
+        var selected = this.options[this.selectedIndex];
+        
+        if(selected.value) { 
+            document.getElementById('input-sorun').value = selected.getAttribute('data-sorun');
+            
+            let il = selected.getAttribute('data-il');
+            document.getElementById('input-il').value = (il && il !== 'Belirtilmedi') ? il : '';
+            
+            let ilce = selected.getAttribute('data-ilce');
+            document.getElementById('input-ilce').value = (ilce && ilce !== 'Belirtilmedi') ? ilce : '';
+            
+            let adres = selected.getAttribute('data-adres');
+            document.getElementById('input-adres').value = (adres && adres !== 'Belirtilmedi') ? adres : '';
+        } else { 
+            document.getElementById('input-sorun').value = '';
+            document.getElementById('input-il').value = '';
+            document.getElementById('input-ilce').value = '';
+            document.getElementById('input-adres').value = '';
         }
-        personelSelect.appendChild(opt);
     });
 });
 </script>

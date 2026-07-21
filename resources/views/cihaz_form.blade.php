@@ -3,8 +3,8 @@
 @section('icerik')
 <div class="row justify-content-center">
     <div class="col-md-8">
-        <div class="card p-4">
-            <h4 class="fw-bold mb-4">📱 Yeni Telekom Cihazı Kaydı</h4>
+        <div class="card p-4 shadow-sm border-0 mt-4">
+            <h4 class="fw-bold mb-4 text-primary">📱 Yeni Telekom Cihazı / Donanım Kaydı</h4>
             
             <form action="/cihaz-kaydet" method="POST" enctype="multipart/form-data">
                 @csrf
@@ -17,7 +17,7 @@
                     
                     <div class="col-md-6 mb-3">
                         <label class="form-label fw-bold">Seri Numarası (Barkod):</label>
-                        <input type="text" name="seri_no" class="form-control" required>
+                        <input type="text" name="seri_no" class="form-control" placeholder="Örn: CS-984210" required>
                     </div>
                 </div>
 
@@ -32,13 +32,26 @@
                     </div>
 
                     <div class="col-md-6 mb-3">
-                        <label class="form-label fw-bold">Bağlı Olduğu Bölge/Santral:</label>
-                        <select name="bolge_id" class="form-select" required>
-                            <option value="">-- Bölge Seçiniz --</option>
-                            @foreach($bolgeler as $bolge)
-                                <option value="{{ $bolge->id }}">{{ $bolge->isim }}</option>
-                            @endforeach
+                        <label class="form-label fw-bold">Cihaz Nokta Tipi:</label>
+                        <select name="nokta_tipi" class="form-select" required>
+                            <option value="Saha Dolabı (Tip-7)">Saha Dolabı (Tip-7)</option>
+                            <option value="Saha Dolabı (Tip-23)">Saha Dolabı (Tip-23)</option>
+                            <option value="Fiber Dağıtım Kutusu">Fiber Dağıtım Kutusu</option>
+                            <option value="Ana Trafo">Ana Trafo</option>
+                            <option value="Müşteri Binası">Müşteri Binası</option>
+                            <option value="Direk">Direk</option>
                         </select>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label fw-bold">Konum İl:</label>
+                        <input type="text" name="il" class="form-control" placeholder="Örn: Gaziantep" required>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label fw-bold">Konum İlçe:</label>
+                        <input type="text" name="ilce" class="form-control" placeholder="Örn: Şehitkamil" required>
                     </div>
                 </div>
 
@@ -47,8 +60,8 @@
                     <input type="file" name="fotograf" class="form-control" accept="image/*">
                 </div>
                 
-                <button type="submit" class="btn btn-success btn-lg w-100 fw-bold">
-                    Sisteme Cihazı Kaydet
+                <button type="submit" class="btn btn-success btn-lg w-100 fw-bold shadow-sm">
+                    🚀 Sisteme Cihazı Kaydet
                 </button>
             </form>
         </div>

@@ -4,7 +4,6 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\CihazController;
 use App\Models\User; // Sistemin varsayılan kullanıcı çipi
 use App\Http\Controllers\AuthController; // Birazdan üreteceğimiz giriş işlemcisi
-use App\Http\Controllers\BolgeController; // Sadece bu satır olmalı, farklı bir namespace varsa sil.
 use App\Http\Controllers\PersonelController;
 use App\Http\Controllers\ArizaController;
 use App\Http\Controllers\DashboardController;
@@ -45,11 +44,9 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/cihaz-detay/{id}', [CihazController::class, 'detay']);
     // Rota dosyasının en altına ekle:
-    Route::get('/koordinat-guncelle', [App\Http\Controllers\BolgeController::class, 'bolgeleriGuncelle']);
-
-    Route::get('/harita', [BolgeController::class, 'haritaGoster']);
-
-    Route::get('/personel', [PersonelController::class, 'liste']);
+    
+    
+    Route::get('/personel', [PersonelController::class, 'index']);
 
     Route::post('/personel-ekle', [PersonelController::class, 'ekle']);
     
@@ -82,10 +79,14 @@ Route::middleware('auth')->group(function () {
     // Harita Rotaları
     Route::get('/harita', [DashboardController::class, 'harita'])->middleware('auth');
 
-
-
-
-
+    Route::get('/personel', [PersonelController::class, 'index']);
+    Route::post('/personel/ekle', [PersonelController::class, 'ekle']);
+    Route::post('/personel/sil/{id}', [PersonelController::class, 'sil']);
+    // Bekleyen arızayı en yakın müsait ekibe otomatik ata
+    Route::post('/ariza/otomatik-ata/{id}', [App\Http\Controllers\ArizaController::class, 'otomatikAta']);
+    Route::get('/canli-kontrol', [App\Http\Controllers\ArizaController::class, 'canliGorevKontrol']);
+    Route::post('/optimize-rota', [App\Http\Controllers\ArizaController::class, 'optimizeRota']);
+    
 
 
 

@@ -59,24 +59,21 @@
 <!-- SİSTEM BİLDİRİMLERİ (BAŞARI VE HATA MESAJLARI) -->
 <div class="container mt-4">
     @if(session('basari'))
-        <div class="alert alert-success alert-dismissible fade show shadow-sm fw-bold" role="alert">
-            ✅ {{ session('basari') }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    @endif
+    <div class="alert alert-success alert-dismissible fade show m-3" role="alert">
+        {{ session('basari') }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+@endif
 
-    @if(session('hata'))
-        <div class="alert alert-danger alert-dismissible fade show shadow-sm fw-bold" role="alert">
-            🛑 {{ session('hata') }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    @endif
+@if(session('hata'))
+    <div class="alert alert-danger alert-dismissible fade show m-3" role="alert">
+        {{ session('hata') }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+@endif
 </div>
 <!-- BİLDİRİMLER SONU -->
 
-<div class="container pb-5">
-    @yield('icerik')
-</div>
 <div class="container pb-5">
     @yield('icerik')
 </div>

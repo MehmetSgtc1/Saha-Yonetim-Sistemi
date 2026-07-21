@@ -24,6 +24,55 @@
     </div>
     @endif
     
+    <!-- BEKLEYEN GÖREVLER VE AKILLI ATAMA TABLOSU (YENİ EKLENDİ) -->
+    <div class="col-12 mb-5">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-warning text-dark fw-bold fs-5 d-flex justify-content-between align-items-center">
+                <span>⏳ Bekleyen Çağrılar ve Arızalar ({{ $bekleyenTalepler->count() }})</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>#ID</th>
+                                <th>Arıza Konumu</th>
+                                <th>Sorun Tanımı</th>
+                                <th class="text-end">Operasyon</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse($bekleyenTalepler as $talep)
+                            <tr>
+                                <td class="fw-bold">#{{ $talep->id }}</td>
+                                <td>
+                                    <div class="fw-bold text-dark">📍 {{ $talep->il ?? 'İl Yok' }} / {{ $talep->ilce ?? 'İlçe Yok' }}</div>
+                                    <small class="text-muted">{{ $talep->acik_adres }}</small><br>
+                                    <span class="badge bg-secondary" style="font-size: 0.7rem;">{{ $talep->nokta_tipi }}</span>
+                                </td>
+                                <td class="text-danger fw-bold">{{ $talep->sorun_tanimi }}</td>
+                                <td class="text-end">
+                                    <!-- AKILLI ATAMA BUTONU -->
+                                    <form action="/ariza/otomatik-ata/{{ $talep->id }}" method="POST" class="d-inline">
+                                        @csrf
+                                        <button type="submit" class="btn btn-sm btn-success fw-bold shadow-sm" title="Müsait olan en yakın ekibi bul ve ata">
+                                            🤖 En Yakın Ekibe Ata
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            @empty
+                            <tr>
+                                <td colspan="4" class="text-center text-muted p-4">Şu an bekleyen hiçbir arıza veya çağrı bulunmuyor. Saha tertemiz! 🎉</td>
+                            </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="col-12">
         <h2 class="fw-bold text-dark mb-4">📊 Yönetim Özeti</h2>
     </div>
@@ -98,39 +147,56 @@
 <!-- Chart.js Kütüphanesi -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-<div class="card p-4 mb-5">
-    <h5 class="fw-bold text-dark mb-4">📋 Günlük İş Raporları ve Malzeme Çıkış Geçmişi</h5>
+<div class="card p-4 mb-5 shadow-sm border-0">
+    <h5 class="fw-bold text-dark mb-4">📋 Detaylı İş Raporları ve Saha Geçmişi</h5>
     <div class="table-responsive">
-        <table class="table table-borderless">
-            <thead>
+        <table class="table table-hover align-middle">
+            <thead class="table-light">
                 <tr>
                     <th>Sorumlu & Ekip</th>
-                    <th>Arıza (Sorun)</th>
-                    <th>Çalışma Saatleri</th>
+                    <th>Arıza Yeri ve Sorun</th>
+                    <th>Çalışma Süresi</th>
                     <th>Kullanılan Malzemeler</th>
                     <th>Çözüm Notu</th>
                 </tr>
             </thead>
            <tbody>
-                @foreach($isGecmisi as $is)
+                @forelse($isGecmisi as $is)
                 <tr>
                     <td>
                         <strong class="text-primary">{{ $is->user->name ?? 'Silinmiş Personel' }}</strong><br>
-                        <small class="text-muted">+{{ $is->ekip_sayisi - 1 }} Kişi ({{ $is->ekip_uyeleri }})</small>
-                    </td>
-                    <td class="fw-bold">{{ $is->sorun_tanimi ?? 'Belirtilmemiş' }}</td>
-                    <td>
-                        <span class="text-success">Baş: {{ $is->is_baslangic_saati ? \Carbon\Carbon::parse($is->is_baslangic_saati)->format('H:i') : '-' }}</span><br>
-                        <span class="text-danger">Bit: {{ $is->is_bitis_saati ? \Carbon\Carbon::parse($is->is_bitis_saati)->format('H:i') : '-' }}</span>
+                        @if($is->ekip_sayisi > 1)
+                            <small class="text-muted">+{{ $is->ekip_sayisi - 1 }} Kişi ({{ $is->ekip_uyeleri }})</small>
+                        @endif
                     </td>
                     <td>
-                        @foreach($is->malzemeler as $malzeme)
+                        <!-- YENİ DİNAMİK ADRES BİLGİSİ -->
+                        <div class="fw-bold text-dark mb-1">📍 {{ $is->il ?? 'İl Yok' }} / {{ $is->ilce ?? 'İlçe Yok' }}</div>
+                        <span class="badge bg-secondary mb-1">{{ $is->nokta_tipi ?? 'Belirtilmemiş' }}</span><br>
+                        <small class="text-danger fw-bold">Sorun:</small> <small class="text-muted">{{ $is->sorun_tanimi }}</small>
+                    </td>
+                    <td>
+                        <span class="text-success fw-bold">Başlangıç:</span> <br>
+                        <small>{{ $is->is_baslangic_saati ? \Carbon\Carbon::parse($is->is_baslangic_saati)->format('d.m.Y H:i') : '-' }}</small><br>
+                        <span class="text-danger fw-bold">Bitiş:</span> <br>
+                        <small>{{ $is->is_bitis_saati ? \Carbon\Carbon::parse($is->is_bitis_saati)->format('d.m.Y H:i') : '-' }}</small>
+                    </td>
+                    <td>
+                        @forelse($is->malzemeler as $malzeme)
                             <span class="badge bg-info text-dark mb-1">{{ $malzeme->isim }} ({{ $malzeme->pivot->miktar }} {{ $malzeme->birim }})</span><br>
-                        @endforeach
+                        @empty
+                            <small class="text-muted">Malzeme Kullanılmadı</small>
+                        @endforelse
                     </td>
-                    <td class="text-muted">{{ $is->cozum_notu }}</td>
+                    <td>
+                        <small class="text-muted fst-italic">"{{ $is->cozum_notu ?? 'Not girilmemiş.' }}"</small>
+                    </td>
                 </tr>
-                @endforeach
+                @empty
+                <tr>
+                    <td colspan="5" class="text-center text-muted p-4">Sistemde henüz tamamlanmış bir saha görevi bulunmuyor.</td>
+                </tr>
+                @endforelse
             </tbody>
         </table>
     </div>
@@ -167,7 +233,6 @@
             new Chart(perfCtx.getContext('2d'), {
                 type: 'bar', 
                 data: {
-                    // Controller'dan gelen dizileri JSON olarak alıyoruz
                     labels: {!! json_encode($performansIsimleri ?? []) !!},
                     datasets: [{
                         label: 'Tamamlanan Görev Sayısı',

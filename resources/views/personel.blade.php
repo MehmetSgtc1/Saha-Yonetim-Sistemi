@@ -1,0 +1,107 @@
+@extends('layout')
+
+@section('icerik')
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="fw-bold text-dark">👥 Personel Yönetimi</h2>
+    <!-- Modal'ı Açan Buton -->
+    <button type="button" class="btn btn-success fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#personelEkleModal">
+        ➕ Yeni Personel Ekle
+    </button>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>#ID</th>
+                        <th>İsim Soyisim</th>
+                        <th>E-Posta</th>
+                        <th>Rol</th>
+                        <th>Yaş</th>
+                        <th>Güncel Durum</th>
+                        <th class="text-end">İşlem</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($personeller as $p)
+                    <tr>
+                        <td class="fw-bold text-muted">#{{ $p->id }}</td>
+                        <td class="fw-bold text-primary">{{ $p->name }}</td>
+                        <td>{{ $p->email }}</td>
+                        <td>
+                            @if($p->rol == 'Muhendis') <span class="badge bg-info text-dark">Mühendis</span>
+                            @else <span class="badge bg-secondary">Teknisyen</span> @endif
+                        </td>
+                        <td>{{ $p->yas }}</td>
+                        <td>
+                            @if($p->durum == 'Musait') <span class="badge bg-success">Müsait</span>
+                            @elseif($p->durum == 'İşlemde') <span class="badge bg-warning text-dark">İşte</span>
+                            @else <span class="badge bg-danger">{{ $p->durum }}</span> @endif
+                        </td>
+                        <td class="text-end">
+                            <!-- Silme Formu -->
+                            <form action="/personel/sil/{{ $p->id }}" method="POST" onsubmit="return confirm('⚠️ {{ $p->name }} isimli personeli silmek istediğinize emin misiniz? Bu işlem geri alınamaz.');">
+                                @csrf
+                                <button type="submit" class="btn btn-sm btn-outline-danger fw-bold">🗑️ Sil</button>
+                            </form>
+                        </td>
+                    </tr>
+                    @empty
+                    <tr>
+                        <td colspan="7" class="text-center text-muted p-4">Sistemde henüz kayıtlı saha personeli bulunmuyor.</td>
+                    </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- YENİ PERSONEL EKLEME MODALI (AÇILIR PENCERE) -->
+<div class="modal fade" id="personelEkleModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title fw-bold">➕ Yeni Personel Kaydı</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form action="/personel/ekle" method="POST">
+                @csrf
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">İsim Soyisim</label>
+                        <input type="text" name="isim" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">E-Posta Adresi (Giriş için)</label>
+                        <input type="email" name="email" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Şifre (Geçici)</label>
+                        <input type="password" name="sifre" class="form-control" required>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Rolü</label>
+                            <select name="rol" class="form-select" required>
+                                <option value="Muhendis">Mühendis</option>
+                                <option value="Teknisyen">Teknisyen</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Yaş</label>
+                            <input type="number" name="yas" class="form-control" required>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">İptal</button>
+                    <button type="submit" class="btn btn-success fw-bold">Kaydet</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@endsection
