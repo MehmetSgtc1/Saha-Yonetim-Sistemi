@@ -1,8 +1,14 @@
 @extends('layout')
 
+{{-- 
+  YÖNETİCİ GÖSTERGE PANELİ (Dashboard)
+  Sisteme 'admin' veya 'yonetici' rolüyle giren kişinin gördüğü ilk sayfadır.
+  Bekleyen işler, stok durumu, personel performansı gibi özet verileri içerir.
+--}}
 @section('icerik')
 <div class="row mb-4">
     <!-- KRİTİK STOK UYARISI -->
+    {{-- Stok miktarı 10'un altına düşen malzemeler kırmızı uyarı kutusu olarak en üstte gösterilir --}}
     @if($kritikStoklar->count() > 0)
     <div class="col-12 mb-4">
         <div class="card border-danger shadow-sm">
@@ -24,7 +30,7 @@
     </div>
     @endif
     
-    <!-- BEKLEYEN GÖREVLER VE AKILLI ATAMA TABLOSU (YENİ EKLENDİ) -->
+    <!-- BEKLEYEN GÖREVLER VE AKILLI ATAMA TABLOSU -->
     <div class="col-12 mb-5">
         <div class="card shadow-sm border-0">
             <div class="card-header bg-warning text-dark fw-bold fs-5 d-flex justify-content-between align-items-center">
@@ -42,6 +48,7 @@
                             </tr>
                         </thead>
                         <tbody>
+                            {{-- Henüz kimseye atanmamış arıza taleplerini listeler --}}
                             @forelse($bekleyenTalepler as $talep)
                             <tr>
                                 <td class="fw-bold">#{{ $talep->id }}</td>
@@ -52,7 +59,8 @@
                                 </td>
                                 <td class="text-danger fw-bold">{{ $talep->sorun_tanimi }}</td>
                                 <td class="text-end">
-                                    <!-- AKILLI ATAMA BUTONU -->
+                                    <!-- AKILLI ATAMA BUTONU (Algoritmayı Tetikler) -->
+                                    {{-- Bu butona basıldığında ArizaController'daki otomatikAta() fonksiyonu çalışır --}}
                                     <form action="/ariza/otomatik-ata/{{ $talep->id }}" method="POST" class="d-inline">
                                         @csrf
                                         <button type="submit" class="btn btn-sm btn-success fw-bold shadow-sm" title="Müsait olan en yakın ekibi bul ve ata">
@@ -143,12 +151,13 @@
         </div>
     </div>
 </div>
+<a href="/ariza-gecmisi" class="btn btn-info fw-bold">📜 Arıza Geçmişi ve Yönetimi</a>
 
-<!-- Chart.js Kütüphanesi -->
+<!-- Chart.js Kütüphanesi: Grafikleri çizmek için kullanıyoruz -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-<div class="card p-4 mb-5 shadow-sm border-0">
-    <h5 class="fw-bold text-dark mb-4">📋 Detaylı İş Raporları ve Saha Geçmişi</h5>
+<div class="card p-4 mb-5 shadow-sm border-0 mt-4">
+    <h5 class="fw-bold text-dark mb-4">📋 Detaylı İş Raporları ve Saha Geçmişi (Tamamlananlar)</h5>
     <div class="table-responsive">
         <table class="table table-hover align-middle">
             <thead class="table-light">
@@ -161,6 +170,7 @@
                 </tr>
             </thead>
            <tbody>
+                {{-- Durumu 'Tamamlandı' olan arızaların listesi --}}
                 @forelse($isGecmisi as $is)
                 <tr>
                     <td>
@@ -182,6 +192,7 @@
                         <small>{{ $is->is_bitis_saati ? \Carbon\Carbon::parse($is->is_bitis_saati)->format('d.m.Y H:i') : '-' }}</small>
                     </td>
                     <td>
+                        {{-- Personelin görevde kullandığı depodan düşülen malzemeler --}}
                         @forelse($is->malzemeler as $malzeme)
                             <span class="badge bg-info text-dark mb-1">{{ $malzeme->isim }} ({{ $malzeme->pivot->miktar }} {{ $malzeme->birim }})</span><br>
                         @empty
@@ -203,6 +214,7 @@
 </div>
 
 <script>
+    // Grafikleri oluşturmak için verileri PHP'den Javascript'e aktarıyoruz
     document.addEventListener("DOMContentLoaded", function() {
         // 1. SİMİT GRAFİĞİ (Sistem Durumu)
         const ctx = document.getElementById('sistemDurumGrafigi').getContext('2d');
@@ -227,7 +239,7 @@
             }
         });
 
-        // 2. SÜTUN GRAFİĞİ (Personel Performansı)
+        // 2. SÜTUN GRAFİĞİ (Personel Performansı - En çok iş çözen personel)
         const perfCtx = document.getElementById('performansGrafigi');
         if(perfCtx) {
             new Chart(perfCtx.getContext('2d'), {

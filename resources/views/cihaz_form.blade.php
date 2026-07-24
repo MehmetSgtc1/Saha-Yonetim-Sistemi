@@ -1,13 +1,19 @@
 @extends('layout')
 
+{{-- 
+  Bu sayfa, yeni bir Telekom Cihazını/Donanımını (Örn: Saha dolabı, Modem)
+  veritabanına kaydetmek için kullanılan form arayüzüdür.
+--}}
 @section('icerik')
 <div class="row justify-content-center">
     <div class="col-md-8">
         <div class="card p-4 shadow-sm border-0 mt-4">
             <h4 class="fw-bold mb-4 text-primary">📱 Yeni Telekom Cihazı / Donanım Kaydı</h4>
             
+            {{-- Form verileri POST metodu ile /cihaz-kaydet rotasına (CihazController@kaydet) yollanır --}}
+            {{-- enctype="multipart/form-data": Forma fotoğraf/dosya yükleneceğini belirtir --}}
             <form action="/cihaz-kaydet" method="POST" enctype="multipart/form-data">
-                @csrf
+                @csrf {{-- Güvenlik için CSRF Token --}}
                 
                 <div class="row">
                     <div class="col-md-6 mb-3">
@@ -17,6 +23,7 @@
                     
                     <div class="col-md-6 mb-3">
                         <label class="form-label fw-bold">Seri Numarası (Barkod):</label>
+                        {{-- Benzersiz (unique) olmalıdır. Eğer sistemde varsa hata verecektir. --}}
                         <input type="text" name="seri_no" class="form-control" placeholder="Örn: CS-984210" required>
                     </div>
                 </div>

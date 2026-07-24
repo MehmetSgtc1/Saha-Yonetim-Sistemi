@@ -2,7 +2,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-
+use App\Models\User;
 class ArizaTalebi extends Model
 {
     protected $table = 'ariza_talepleri';
@@ -32,4 +32,17 @@ class ArizaTalebi extends Model
     }
     public function user() { return $this->belongsTo(User::class, 'user_id'); }
     public function cihaz() { return $this->belongsTo(Cihaz::class, 'cihaz_id'); }
+
+    // Arızanın atandığı veya çözen personeli (User) bağlayan ilişki
+    public function kullanici()
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+
+
+
+
+
+
 }

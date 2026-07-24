@@ -10,6 +10,12 @@ use Carbon\Carbon;
 use App\Models\Malzeme;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * ARIZA VE SAHA OPERASYONLARI KONTROLCÜSÜ (ArizaController)
+ * Projenin en büyük ve en önemli beynidir.
+ * Çağrı merkezinden gelen talepler, mühendislerin saha görevleri,
+ * GPS mesafe hesaplamaları, akıllı görev atamaları ve malzeme takibi burada gerçekleşir.
+ */
 class ArizaController extends Controller
 {
     // --- ÇAĞRI MERKEZİ İŞLEMLERİ ---
@@ -109,7 +115,10 @@ class ArizaController extends Controller
     return redirect()->back()->with('basari', 'Görevinize başarıyla başladınız. Kolay gelsin!');
 }
 
-    // Matematiksel Mesafe Hesaplama (Haversine)
+    /**
+     * HAVERSINE FORMÜLÜ İLE MESAFE HESAPLAMA
+     * Verilen iki koordinat (enlem ve boylam) arasındaki kuş uçuşu mesafeyi metre cinsinden bulur.
+     */
     private function mesafeHesapla($lat1, $lon1, $lat2, $lon2) {
         $dLat = deg2rad($lat2 - $lat1);
         $dLon = deg2rad($lon2 - $lon1);
@@ -198,7 +207,11 @@ class ArizaController extends Controller
         return redirect()->back()->with('basari', 'Görev başarıyla beklemeye alındı.');
  
         }
-    // --- AKILLI GÖREV DAĞITIMI (EN YAKIN MÜSAİT EKİBİ BUL) ---
+    /**
+     * AKILLI GÖREV DAĞITIMI (EN YAKIN MÜSAİT EKİBİ BULMA ALGORİTMASI)
+     * Manuel atama yapılmayan bir arızayı alır, sahadaki tüm "Müsait" personellerin
+     * GPS konumlarını tarar, arıza noktasına en yakın olan personeli bulur ve görevi ona atar.
+     */
     public function otomatikAta($id)
     {
         $ariza = \App\Models\ArizaTalebi::findOrFail($id);
@@ -278,7 +291,11 @@ class ArizaController extends Controller
 
         return response()->json(['yeni_gorev' => false]);
     }
-    // --- ÇOKLU GÖREV İÇİN ROTA OPTİMİZASYONU (TSP - Nearest Neighbor) ---
+    /**
+     * ÇOKLU GÖREV İÇİN ROTA OPTİMİZASYONU (TSP - Nearest Neighbor Algoritması)
+     * Personelin üzerinde bekleyen birden fazla görev varsa, personelin mevcut konumundan
+     * başlayarak sırasıyla en yakın noktalara gitmesini sağlayacak "en kısa rotayı" çizer.
+     */
     public function optimizeRota(Request $request)
     {
         $user = auth()->user();
@@ -333,8 +350,106 @@ class ArizaController extends Controller
 
         return response()->json(['rota' => $rota]);
     }
-    
-    
+    // --- TÜM ARIZALARI LİSTELEME (YÖNETİCİ İÇİN) ---
+    public function arizaGecmisi()
+    {
+        // Bekleyen ve İşlemde olan arızalar (Aktif)
+        $aktifArizalar = \App\Models\ArizaTalebi::with('kullanici') // Atanan personeli de çekiyoruz
+                            ->whereIn('durum', ['Beklemede', 'İşlemde'])
+                            ->orderBy('created_at', 'desc')
+                            ->get();
+
+        // Tamamlanmış, Çözülmüş veya İptal edilmiş arızalar (Geçmiş)
+        $gecmisArizalar = \App\Models\ArizaTalebi::with('kullanici')
+                            ->whereNotIn('durum', ['Beklemede', 'İşlemde'])
+                            ->orderBy('updated_at', 'desc')
+                            ->get();
+
+        return view('ariza_gecmisi', compact('aktifArizalar', 'gecmisArizalar'));
+    }
+
+    // --- ARIZA SİLME FONKSİYONU ---
+    public function arizaSil($id)
+    {
+        $ariza = \App\Models\ArizaTalebi::find($id);
+
+        if ($ariza) {
+            $ariza->delete();
+            return redirect()->back()->with('basari', 'Arıza kaydı sistemden kalıcı olarak silindi.');
+        }
+
+        return redirect()->back()->with('hata', 'Kayıt bulunamadı!');
+    }
+    // Personelin yönetimden malzeme talep etmesi
+    public function malzemeTalep(Request $request)
+    {
+        $request->validate([
+            'malzeme_adi' => 'required',
+            'adet' => 'required|min:1',
+        ]);
+
+        $talep = new \App\Models\MalzemeTalebi();
+        $talep->user_id = auth()->id();
+        $talep->malzeme_adi = $request->malzeme_adi;
+        $talep->adet = $request->adet;
+        $talep->aciklama = $request->aciklama;
+        $talep->save();
+
+        return redirect()->back()->with('basari', '📦 Stok takviye talebiniz yönetim birimine başarıyla iletildi.');
+    }
+    // --- 1. GENEL ENVANTER SAYFASINI AÇMA ---
+    public function envanterYonetimi()
+    {
+        // Tüm malzemeleri A'dan Z'ye sıralı getir
+        $malzemeler = \App\Models\Malzeme::orderBy('isim', 'asc')->get();
+        
+        // Personelden gelen malzeme taleplerini, en yeni en üstte olacak şekilde getir
+        $talepler = \App\Models\MalzemeTalebi::with('kullanici')->orderBy('created_at', 'desc')->get();
+
+        return view('envanter_yonetimi', compact('malzemeler', 'talepler'));
+    }
+
+    // --- 2. YENİ ENVANTER EKLEME ---
+    public function envanterEkle(Request $request)
+    {
+        $malzeme = new \App\Models\Malzeme();
+        $malzeme->isim = $request->isim;
+        $malzeme->stok_miktari = $request->stok_miktari;
+        $malzeme->birim = $request->birim; // Adet, Metre, Kutu vb.
+        $malzeme->save();
+
+        return redirect()->back()->with('basari', 'Yeni malzeme başarıyla stoka eklendi.');
+    }
+
+    // --- 3. ENVANTER SİLME ---
+    public function envanterSil($id)
+    {
+        \App\Models\Malzeme::find($id)->delete();
+        return redirect()->back()->with('basari', 'Malzeme sistemden kalıcı olarak silindi.');
+    }
+
+    // --- 4. PERSONEL TALEBİNİ ONAYLAMA VEYA REDDETME ---
+    public function talepDurumGuncelle($id, $durum)
+    {
+        // Gelen durum parametresi 'Onaylandı' veya 'Reddedildi' olacak
+        $talep = \App\Models\MalzemeTalebi::find($id);
+        if($talep) {
+            $talep->durum = $durum;
+            $talep->save();
+        }
+        return redirect()->back()->with('basari', 'Personel talebi durumu güncellendi: ' . $durum);
+    }
+    // --- 5. MEVCUT ENVANTERİN STOKUNU HIZLICA ARTIRMA ---
+    public function stokArtir(Request $request, $id)
+    {
+        $malzeme = \App\Models\Malzeme::find($id);
+        if($malzeme && $request->eklenecek_miktar > 0) {
+            $malzeme->stok_miktari += $request->eklenecek_miktar;
+            $malzeme->save();
+            return redirect()->back()->with('basari', $malzeme->isim . ' stokuna başarıyla ' . $request->eklenecek_miktar . ' ' . $malzeme->birim . ' eklendi.');
+        }
+        return redirect()->back()->with('hata', 'Stok artırma işlemi başarısız oldu.');
+    }
     
     
     

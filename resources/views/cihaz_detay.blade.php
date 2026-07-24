@@ -1,5 +1,9 @@
 @extends('layout')
 
+{{-- 
+  Bu sayfa, seçilen bir cihazın detaylarını ve geçmişte
+  hangi kullanıcı tarafından hangi durumdan neye alındığının logunu (kaydını) gösterir.
+--}}
 @section('icerik')
 <div class="row">
     <div class="col-12 mb-4">
@@ -26,9 +30,11 @@
                         </tr>
                     </thead>
                     <tbody>
+                        {{-- Cihazın bağlı olduğu tüm log kayıtlarını tarihe göre en yeniden en eskiye sıralayarak getirir --}}
                         @foreach($cihaz->loglar()->latest()->get() as $log)
                         <tr>
                             <td class="text-muted">{{ $log->created_at }}</td>
+                            {{-- Logu kaydeden kişinin veritabanından 'name' bilgisi çekilir --}}
                             <td class="fw-bold">{{ $log->kullanici->name }}</td>
                             <td><span class="badge bg-secondary">{{ $log->eski_durum }}</span></td>
                             <td>

@@ -1,5 +1,11 @@
 @extends('layout')
 
+{{-- 
+  ARIZA ATAMA VE YENİ İŞ OLUŞTURMA FORMU
+  Yöneticinin manuel olarak sıfırdan bir arıza noktası belirleyip 
+  (veya çağrı merkezinden gelen bir talebi seçip) 
+  bu görevi harita üzerinden istediği personele atadığı ekrandır.
+--}}
 @section('icerik')
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>

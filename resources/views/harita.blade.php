@@ -1,6 +1,11 @@
 @extends('layout')
 
+{{-- 
+  Bu sayfa, hem saha personelinin GPS koordinatlarını hem de arızaların yerini
+  harita (Leaflet.js & OpenStreetMap) üzerinde anlık olarak görmeyi sağlar.
+--}}
 @section('icerik')
+{{-- Harita kütüphanelerini çağırıyoruz --}}
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
@@ -11,6 +16,7 @@
                 <span class="fs-5 fw-bold">🗺️ Canlı Saha Operasyon Radarı</span>
             </div>
             <div class="card-body p-0">
+                <!-- Haritanın içine yükleneceği div -->
                 <div id="map" style="height: 75vh; width: 100%;"></div>
             </div>
         </div>
@@ -18,29 +24,32 @@
 </div>
 
 <script>
-    // Haritanın merkezini Gaziantep'e ayarlıyoruz
+    // 1. Haritayı oluşturup merkezini (Gaziantep koordinatları) belirliyoruz
     var map = L.map('map').setView([37.0662, 37.3833], 11);
 
+    // 2. OpenStreetMap altlık harita katmanını yüklüyoruz
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '© OpenStreetMap contributors'
     }).addTo(map);
 
-    // Controller'dan gelen verileri JavaScript'e aktar
+    // 3. Controller'dan (DashboardController@harita) gelen verileri JavaScript JSON nesnesine çeviriyoruz
     var personeller = @json($personeller);
     var arizalar = @json($arizalar); 
 
-    // 1. SAHADAKİ PERSONELLER (Müsait: Yeşil, İşte: Kırmızı)
+    // 4. SAHADAKİ PERSONELLERİ ÇİZİMİ
+    // Sahadaki mühendis/teknisyenleri Müsait: Yeşil, İşte: Kırmızı olarak çizer
     personeller.forEach(function(p) {
         if(p.lat && p.lng) {
-            var color = (p.durum === 'İşlemde' || p.durum === 'Mesgul') ? '#dc3545' : '#198754';
+            var color = (p.durum === 'İşlemde' || p.durum === 'Mesgul') ? '#dc3545' : '#198754'; // Kırmızı : Yeşil
+            // Çember marker oluştur ve popup ile bilgilerini ekle
             L.circleMarker([parseFloat(p.lat), parseFloat(p.lng)], { color: color, fillColor: color, fillOpacity: 0.8, radius: 8 })
              .addTo(map)
              .bindPopup("<b>👨‍🔧 " + p.name + "</b><br>Durum: " + p.durum);
         }
     });
 
-    // 2. AKTİF ARIZALAR VE NOKTALAR (Turuncu Uyarı)
-    // Artık 'bolge' ilişkisi yok, koordinatları ve adresleri direkt arızanın içinden alıyoruz.
+    // 5. AKTİF ARIZALARI (BEKLEYEN İŞLERİ) ÇİZİMİ
+    // Çözülmemiş sorunları turuncu renkte haritaya işler
     arizalar.forEach(function(a) {
         if(a.lat && a.lng) {
             L.circleMarker([parseFloat(a.lat), parseFloat(a.lng)], { 

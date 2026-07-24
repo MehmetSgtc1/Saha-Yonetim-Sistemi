@@ -1,5 +1,8 @@
 @extends('layout')
 
+{{-- 
+  Bu sayfa, uygulamaya giren kullanıcıları karşılayan ilk vitrin (Welcome) ekranıdır.
+--}}
 @section('icerik')
 <div class="row justify-content-center align-items-center text-center" style="min-height: 75vh;">
     <div class="col-md-8">
@@ -9,8 +12,10 @@
         </p>
         
         <div>
+            {{-- Eğer kullanıcı sisteme giriş yapmışsa (Auth) Yönetim Paneline gitme butonu çıkar --}}
             @auth
                 <a href="/admin-dashboard" class="btn btn-primary btn-lg px-5 py-3 fw-bold shadow">Yönetim Paneline Git →</a>
+            {{-- Giriş yapmamışsa (Ziyaretçi ise) Oturum Açma butonu çıkar --}}
             @else
                 <a href="/giris" class="btn btn-primary btn-lg px-5 py-3 fw-bold shadow me-3">Oturum Aç</a>
             @endauth
