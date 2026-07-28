@@ -1,15 +1,17 @@
 <?php
 namespace App\Models;
-
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\User;
+
 class ArizaTalebi extends Model
 {
+    use SoftDeletes;
+
     protected $table = 'ariza_talepleri';
     
     protected $fillable = [
     'user_id', 
-    'cihaz_id', 
     'sorun_tanimi', 
     'durum', 
     'il',          // EKLENDİ
@@ -31,18 +33,10 @@ class ArizaTalebi extends Model
                     ->withTimestamps();
     }
     public function user() { return $this->belongsTo(User::class, 'user_id'); }
-    public function cihaz() { return $this->belongsTo(Cihaz::class, 'cihaz_id'); }
 
     // Arızanın atandığı veya çözen personeli (User) bağlayan ilişki
     public function kullanici()
     {
         return $this->belongsTo(User::class, 'user_id');
     }
-
-
-
-
-
-
-
 }

@@ -33,20 +33,44 @@
     }).addTo(map);
 
     // 3. Controller'dan (DashboardController@harita) gelen verileri JavaScript JSON nesnesine çeviriyoruz
-    var personeller = @json($personeller);
     var arizalar = @json($arizalar); 
 
-    // 4. SAHADAKİ PERSONELLERİ ÇİZİMİ
-    // Sahadaki mühendis/teknisyenleri Müsait: Yeşil, İşte: Kırmızı olarak çizer
-    personeller.forEach(function(p) {
-        if(p.lat && p.lng) {
-            var color = (p.durum === 'İşlemde' || p.durum === 'Mesgul') ? '#dc3545' : '#198754'; // Kırmızı : Yeşil
-            // Çember marker oluştur ve popup ile bilgilerini ekle
-            L.circleMarker([parseFloat(p.lat), parseFloat(p.lng)], { color: color, fillColor: color, fillOpacity: 0.8, radius: 8 })
-             .addTo(map)
-             .bindPopup("<b>👨‍🔧 " + p.name + "</b><br>Durum: " + p.durum);
-        }
-    });
+    // 4. SAHADAKİ PERSONELLERİN CANLI TAKİBİ (AJAX Polling)
+    var personelMarkers = {};
+
+    function personelleriGuncelle() {
+        fetch('/personellerin-konumlari')
+            .then(res => res.json())
+            .then(personeller => {
+                personeller.forEach(function(p) {
+                    if (p.lat && p.lng) {
+                        var latLng = [parseFloat(p.lat), parseFloat(p.lng)];
+                        var color = (p.durum === 'İşlemde' || p.durum === 'Mesgul') ? '#dc3545' : '#198754';
+                        var popupContent = "<b>👨‍🔧 " + p.name + "</b><br>Durum: " + (p.durum || 'Bilinmiyor');
+
+                        if (personelMarkers[p.id]) {
+                            personelMarkers[p.id].setLatLng(latLng);
+                            personelMarkers[p.id].setStyle({color: color, fillColor: color});
+                            personelMarkers[p.id].getPopup().setContent(popupContent);
+                        } else {
+                            personelMarkers[p.id] = L.circleMarker(latLng, { 
+                                color: color, 
+                                fillColor: color, 
+                                fillOpacity: 0.8, 
+                                radius: 8 
+                            }).addTo(map).bindPopup(popupContent);
+                        }
+                    }
+                });
+            })
+            .catch(err => console.error("Konum güncelleme hatası: ", err));
+    }
+
+    // İlk açılışta konumları çiz
+    personelleriGuncelle();
+
+    // Her 3 saniyede bir canlı olarak güncelle
+    setInterval(personelleriGuncelle, 3000);
 
     // 5. AKTİF ARIZALARI (BEKLEYEN İŞLERİ) ÇİZİMİ
     // Çözülmemiş sorunları turuncu renkte haritaya işler

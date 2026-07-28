@@ -47,32 +47,42 @@
         
         {{-- Sadece giriş yapmış (Auth) kullanıcılar bu menüleri görebilir --}}
         @auth
-            <!-- SADECE ADMİN/YÖNETİCİ GÖREBİLİR -->
-            @if(in_array(strtolower(auth()->user()->rol), ['admin', 'yonetici']))
-                
+            @if(auth()->user()->izniVarMi('harita_goruntule'))
                 <li class="nav-item">
                     <a href="/harita" class="nav-link">
                         <i class="fas fa-map"></i> 
                         <span>Saha Haritası</span>
                     </a>
                 </li>
-                
+            @endif
+            
+            @if(auth()->user()->izniVarMi('envanter_goruntule'))
                 <li class="nav-item">
                     <a href="/envanter-yonetimi" class="nav-link">
                         <i class="fas fa-boxes"></i> 
                         <span>Genel Envanter Yönetimi</span>
                     </a>
                 </li>
-                
+            @endif
+            
+            @if(auth()->user()->izniVarMi('personel_goruntule'))
                 <li class="nav-item"><a class="nav-link" href="/personel">Personel Yönetimi</a></li>
+            @endif
+
+            @if(auth()->user()->izniVarMi('ariza_olustur'))
                 <li class="nav-item"><a class="nav-link" href="/ariza-olustur">Arıza Ata</a></li>
+            @endif
+
+            @if(auth()->user()->izniVarMi('rol_yonetimi'))
+                <li class="nav-item"><a class="nav-link" href="/rol-yonetimi">🔑 Rol ve Yetki Yönetimi</a></li>
+            @endif
+
+            @if(auth()->user()->izniVarMi('admin_dashboard'))
                 <li class="nav-item"><a class="nav-link fw-bold" href="/admin-dashboard">📊 Yönetim Ekranı</a></li>
+            @endif
             
-            <!-- SADECE PERSONEL (MÜHENDİS/TEKNİSYEN) GÖREBİLİR -->
-            @elseif(in_array(strtolower(auth()->user()->rol), ['muhendis', 'teknisyen']))
-                
+            @if(auth()->user()->izniVarMi('muhendis_paneli'))
                 <li class="nav-item"><a class="nav-link" href="/muhendis-paneli">Görevlerim</a></li>
-            
             @endif
         @endauth
 
@@ -118,5 +128,39 @@
 
 <!-- Bootstrap JS -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+{{-- SİTEYE GİREN KULLANICILARIN KONUMUNU AL VE SİSTEME GÖNDER --}}
+@auth
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    if (navigator.geolocation) {
+        // Kullanıcıdan konum izni iste ve veritabanına kaydet
+        function konumGonder() {
+            navigator.geolocation.getCurrentPosition(function(position) {
+                let formData = new FormData();
+                formData.append('lat', position.coords.latitude);
+                formData.append('lng', position.coords.longitude);
+                formData.append('_token', '{{ csrf_token() }}');
+                
+                fetch('/konum-guncelle', { 
+                    method: 'POST', 
+                    body: formData 
+                }).catch(e => console.error("Konum güncellenemedi:", e));
+            }, function(error) {
+                console.warn("Konum izni alınamadı (Kullanıcı reddetmiş olabilir).", error);
+            }, {
+                enableHighAccuracy: true
+            });
+        }
+
+        // Sayfa açıldığında izni tetikle ve ilk konumu at
+        konumGonder();
+        
+        // Daha sonra her 5 saniyede bir kullanıcının güncel konumunu arka planda sisteme bildir
+        setInterval(konumGonder, 5000);
+    }
+});
+</script>
+@endauth
 </body>
 </html>

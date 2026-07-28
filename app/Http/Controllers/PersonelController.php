@@ -15,10 +15,10 @@ class PersonelController extends Controller
      */
     public function index()
     {
-        // Sadece saha ekibini (Mühendis ve Teknisyenleri) listeliyoruz. 
-        // orderBy('created_at', 'desc') ile en son eklenen personeli en üstte gösteririz.
-        $personeller = User::whereIn('rol', ['Muhendis', 'Teknisyen'])->orderBy('created_at', 'desc')->get();
-        return view('personel', compact('personeller'));
+        $personeller = \App\Models\User::with('rol')->whereNotNull('rol_id')->get();
+        $roller = \App\Models\Rol::all();
+
+        return view('personel', compact('personeller', 'roller'));
     }
 
     /**
@@ -28,23 +28,23 @@ class PersonelController extends Controller
      */
     public function ekle(Request $request)
     {
-        // Gelen verilerle yeni bir User (Kullanıcı) kaydı (nesnesi) oluştur
-        $personel = new User();
-        $personel->name = $request->isim;
-        $personel->email = $request->email;
-        
-        // Hash::make() -> Düz metin olarak girilen şifreyi geri döndürülemez bir algoritmaya çevirir (Güvenlik)
-        $personel->password = Hash::make($request->sifre); 
-        $personel->rol = $request->rol;
-        $personel->yas = $request->yas;
-        
-        // Yeni işe giren/kaydedilen kişi henüz bir görevde olamayacağı için varsayılan olarak 'Musait' yapılır.
-        $personel->durum = 'Musait'; 
-        
-        // Veritabanına kaydet
-        $personel->save();
+        $request->validate([
+            'isim' => 'required|string|max:255',
+            'email' => 'required|email|unique:users,email',
+            'sifre' => 'required|min:6',
+            'rol_id' => 'required|exists:roller,id',
+            'yas' => 'required|integer|min:18',
+        ]);
 
-        return redirect()->back()->with('basari', $personel->name . ' isimli personel sisteme başarıyla eklendi.');
+        \App\Models\User::create([
+            'name' => $request->isim,
+            'email' => $request->email,
+            'password' => bcrypt($request->sifre),
+            'rol_id' => $request->rol_id,
+            'yas' => $request->yas,
+        ]);
+
+        return redirect()->back()->with('basari', 'Yeni personel başarıyla eklendi.');
     }
 
     /**
@@ -53,15 +53,20 @@ class PersonelController extends Controller
      */
     public function sil($id)
     {
-        // Gelen ID'ye sahip kullanıcıyı bul, bulamazsa 404 hatası ver (findOrFail)
-        $personel = User::findOrFail($id);
-        
-        // Silmeden önce mesajda kullanmak için ismini bir değişkende tut
-        $isim = $personel->name;
-        
-        // Personeli veritabanından tamamen sil
-        $personel->delete();
+        $user = \App\Models\User::find($id);
 
-        return redirect()->back()->with('basari', $isim . ' isimli personel sistemden başarıyla silindi.');
+        if (!$user) {
+            return redirect()->back()->with('hata', 'Personel bulunamadı.');
+        }
+
+        // withTrashed() ile soft-delete edilmiş (silinmiş görünen) arızaları da say
+        $arizaSayisi = \App\Models\ArizaTalebi::withTrashed()->where('user_id', $id)->count();
+
+        if ($arizaSayisi > 0) {
+            return redirect()->back()->with('hata', "Bu personelin (silinmiş olanlar dahil) {$arizaSayisi} adet arıza kaydı bulunduğu için silinemez.");
+        }
+
+        $user->delete();
+        return redirect()->back()->with('basari', 'Personel başarıyla silindi.');
     }
 }

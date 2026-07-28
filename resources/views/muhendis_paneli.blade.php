@@ -24,16 +24,32 @@
 =========================================== -->
 <ul class="nav nav-pills nav-fill mb-4 bg-white p-2 rounded-4 shadow-sm" id="muhendisTab" role="tablist">
     <li class="nav-item" role="presentation">
-        <button class="nav-link active fw-bold rounded-pill" id="gorevler-tab" data-bs-toggle="tab" data-bs-target="#gorevler" type="button" role="tab">
+        <button class="nav-link active fw-bold rounded-pill" id="gorevler-tab" data-bs-toggle="tab" data-bs-target="#gorevler" type="button" role="tab" style="color:#ffffff !important;">
             📋 Görevlerim
         </button>
     </li>
     <li class="nav-item" role="presentation">
-        <button class="nav-link fw-bold rounded-pill" id="harita-tab" data-bs-toggle="tab" data-bs-target="#harita" type="button" role="tab">
+        <button class="nav-link fw-bold rounded-pill" id="harita-tab" data-bs-toggle="tab" data-bs-target="#harita" type="button" role="tab" style="color:#333333 !important;">
             🌍 Saha Haritası ve Rota
         </button>
     </li>
 </ul>
+<div style="display: flex; gap: 15px; margin-bottom: 20px;">
+    <div style="flex: 1; background: #e8f5e9; border-radius: 8px; padding: 15px; text-align: center;">
+        <div style="font-size: 28px; font-weight: bold; color: #2e7d32;">{{ $bugunTamamlanan }}</div>
+        <div style="color: #555;">✅Bugün Tamamlanan</div>
+    </div>
+
+    <div style="flex: 1; background: #fff3e0; border-radius: 8px; padding: 15px; text-align: center;">
+        <div style="font-size: 28px; font-weight: bold; color: #ef6c00;">{{ $bekleyenGorev }}</div>
+        <div style="color: #555;">⏳Bekleyen Görev</div>
+    </div>
+
+    <div style="flex: 1; background: #e3f2fd; border-radius: 8px; padding: 15px; text-align: center;">
+        <div style="font-size: 28px; font-weight: bold; color: #1565c0;">{{ $buAyTamamlanan }}</div>
+        <div style="color: #555;">📊Bu Ay Tamamlanan</div>
+    </div>
+</div>
 
 <div class="tab-content" id="muhendisTabContent">
 
@@ -266,7 +282,41 @@ document.addEventListener("DOMContentLoaded", function() {
             fetch('/konum-guncelle', { method: 'POST', body: formData });
         });
     }
+    function konumKontrolEt() {
+    fetch('/konum-talep-kontrol')
+        .then(res => res.json())
+        .then(data => {
+            if (data.talep === true) {
+                // Talep varmış, şimdi GERÇEKTEN konum al ve gönder
+                navigator.geolocation.getCurrentPosition(function(position) {
+                    let formData = new FormData();
+                    formData.append('lat', position.coords.latitude);
+                    formData.append('lng', position.coords.longitude);
+                    formData.append('_token', '{{ csrf_token() }}');
+                    fetch('/konum-guncelle', { method: 'POST', body: formData });
+                });
+            }
+        });
+}
+// Her 5 saniyede bir, sadece "talep var mı?" diye hafif bir kontrol yap
+setInterval(konumKontrolEt, 5000);
 
+
+function konumIste(userId) {
+    fetch(`/konum-talep-et/${userId}`, {
+        method: 'POST',
+        headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' }
+    }).then(() => {
+        // Çalışanın cevap vermesi için birkaç saniye bekle, sonra güncel konumu çek
+        setTimeout(() => {
+            fetch(`/personel-konum/${userId}`)
+                .then(res => res.json())
+                .then(data => {
+                    // haritada marker'ı data.lat, data.lng ile güncelle
+                });
+        }, 6000); // 5 saniyelik kontrol aralığına + biraz pay
+    });
+}
     // 2. İşe Başla GPS Doğrulaması
     const forms = document.querySelectorAll('.basla-form');
     forms.forEach(form => {
@@ -417,6 +467,14 @@ document.addEventListener("DOMContentLoaded", function() {
             Swal.fire('Desteklenmiyor', 'Tarayıcınız konum özelliğini desteklemiyor.', 'error');
         }
     };
+});
+document.querySelectorAll('#muhendisTab button').forEach(function(btn) {
+    btn.addEventListener('shown.bs.tab', function () {
+        document.querySelectorAll('#muhendisTab button').forEach(function(b) {
+            b.style.setProperty('color', '#333333', 'important');
+        });
+        btn.style.setProperty('color', '#ffffff', 'important');
+    });
 });
 </script>
 @endsection

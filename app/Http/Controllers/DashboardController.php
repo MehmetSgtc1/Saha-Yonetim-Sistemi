@@ -15,14 +15,17 @@ class DashboardController extends Controller {
      */
     public function index() {
         // 1. Üst Kısım İstatistikleri: Sistemde kayıtlı olan sahadaki toplam personel sayısını bulur
-        $toplamPersonel = User::whereIn('rol', ['Muhendis', 'Teknisyen'])->count();
+        $toplamPersonel = User::whereHas('rol', function($q) {
+            $q->whereIn('isim', ['Mühendis', 'Teknisyen']);
+        })->count();
         
         // 2. Bekleyen Görevler: Henüz hiçbir personele atanmamış, açıkta bekleyen arıza kayıtlarını çeker
-        $bekleyenTalepler = ArizaTalebi::with(['cihaz'])->whereNull('user_id')->get();
+        $bekleyenTalepler = ArizaTalebi::whereNull('user_id')->get();
         
         // 3. Sahadaki Ekip: Atama yapabilmek için "Mühendis" ve "Teknisyen" rolündeki personellerin listesini çeker
-        $personeller = User::whereIn('rol', ['Muhendis', 'Teknisyen'])->get();
-        
+        $personeller = User::whereHas('rol', function($q) {
+            $q->whereIn('isim', ['Mühendis', 'Teknisyen']);
+        })->get();
         // 4. Stok Bilgileri ve Kritik Uyarılar
         $malzemeler = Malzeme::all(); // Depodaki tüm malzemeleri listeler
         
@@ -30,7 +33,7 @@ class DashboardController extends Controller {
         $kritikStoklar = Malzeme::where('stok_miktari', '<', 10)->get(); 
 
         // 5. İŞ GEÇMİŞİ (Tamamlananlar): Geçmişe dönük raporlama için bitmiş görevleri listeler
-        $isGecmisi = ArizaTalebi::with(['user', 'cihaz'])->where('durum', 'Tamamlandı')->get();
+        $isGecmisi = ArizaTalebi::with(['user'])->where('durum', 'Tamamlandı')->get();
 
         // 6. GRAFİK VERİLERİ (Pasta Grafik İçin): İşlerin genel durum sayılarını bulur
         $bekleyenSayisi = ArizaTalebi::where('durum', 'Beklemede')->count();
@@ -73,15 +76,24 @@ class DashboardController extends Controller {
      * üzerinde göstermek için gerekli verileri çeken fonksiyondur.
      */
     public function harita() {
-        // Haritada pimi (işareti) gösterilecek olan personeller
-        $personeller = User::whereIn('rol', ['Muhendis', 'Teknisyen'])->get();
+        $personeller = User::whereHas('rol', function($q) {
+            $q->whereIn('isim', ['Mühendis', 'Teknisyen']);
+        })->get();
         
-        // Haritada pimi gösterilecek olan bitmemiş arızalar
-        // DÜZELTME 1: Koordinatlar artık direkt $ariza->lat şeklinde çekilecek.
         $arizalar = ArizaTalebi::where('durum', '!=', 'Tamamlandı')->get();
 
-        // DÜZELTME 2: compact içinden olmayan 'bolgeler' değişkeni silindi.
-        // Bu verileri 'harita' sayfasına yolla
         return view('harita', compact('personeller', 'arizalar'));
+    }
+
+    /**
+     * CANLI KONUM API (GET)
+     * Harita sayfasının anlık olarak (AJAX ile) personellerin güncel konumlarını alması için
+     */
+    public function personelKonumlari() {
+        $personeller = User::whereHas('rol', function($q) {
+            $q->whereIn('isim', ['Mühendis', 'Teknisyen']);
+        })->get(['id', 'name', 'lat', 'lng', 'durum']);
+
+        return response()->json($personeller);
     }
 }

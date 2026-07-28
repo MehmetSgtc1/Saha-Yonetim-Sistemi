@@ -5,6 +5,15 @@
   listelediği, sildiği ve yeni personel kaydettiği (modal form) ekrandır.
 --}}
 @section('icerik')
+@if ($errors->any())
+    <div class="alert alert-danger">
+        <ul class="mb-0">
+            @foreach ($errors->all() as $error)
+                <li>{{ $error }}</li>
+            @endforeach
+        </ul>
+    </div>
+@endif
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h2 class="fw-bold text-dark">👥 Personel Yönetimi</h2>
     <!-- Modal'ı (Açılır Pencereyi) Açan Buton -->
@@ -37,9 +46,11 @@
                         <td class="fw-bold text-primary">{{ $p->name }}</td>
                         <td>{{ $p->email }}</td>
                         <td>
-                            {{-- Rolüne göre renkli rozet (badge) gösterimi --}}
-                            @if($p->rol == 'Muhendis') <span class="badge bg-info text-dark">Mühendis</span>
-                            @else <span class="badge bg-secondary">Teknisyen</span> @endif
+                            @if($p->rol)
+                                <span class="badge bg-info text-dark">{{ $p->rol->isim }}</span>
+                            @else
+                                <span class="badge bg-secondary">Rol Atanmamış</span>
+                            @endif
                         </td>
                         <td>{{ $p->yas }}</td>
                         <td>
@@ -97,9 +108,11 @@
                     <div class="row">
                         <div class="col-md-6 mb-3">
                             <label class="form-label fw-bold">Rolü</label>
-                            <select name="rol" class="form-select" required>
-                                <option value="Muhendis">Mühendis</option>
-                                <option value="Teknisyen">Teknisyen</option>
+                            <select name="rol_id" class="form-control" required>
+                                <option value="">-- Rol Seçin --</option>
+                                @foreach($roller as $rol)
+                                    <option value="{{ $rol->id }}">{{ $rol->isim }}</option>
+                                @endforeach
                             </select>
                         </div>
                         <div class="col-md-6 mb-3">

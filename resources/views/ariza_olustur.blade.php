@@ -17,6 +17,15 @@
                 📍 Arıza Konumu Belirle ve Ekip Ata
             </div>
             <div class="card-body p-4">
+                @if ($errors->any())
+                    <div style="color: red;">
+                        <ul>
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
                 <form action="/ariza-kaydet" method="POST">
                     @csrf
                     
@@ -194,7 +203,7 @@ document.addEventListener("DOMContentLoaded", function() {
     });
 
     // 3. ADRESİ BUL BUTONUNA BASILDIĞINDA MESAFELERİ YENİDEN HESAPLA
-    document.getElementById('btn-koordinat-bul').addEventListener('click', function() {
+    document.getElementById('btn-koordinat-bul').addEventListener('click', async function() {
         const il = document.getElementById('input-il').value.trim();
         const ilce = document.getElementById('input-ilce').value.trim();
         const adres = document.getElementById('input-adres').value.trim();
@@ -204,25 +213,62 @@ document.addEventListener("DOMContentLoaded", function() {
         const btn = this; const originalText = btn.innerHTML;
         btn.innerHTML = '⏳ Aranıyor...'; btn.disabled = true;
 
-        fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(adres + ", " + ilce + ", " + il + ", Turkey")}&limit=1`)
-            .then(res => res.json())
-            .then(data => {
+        // API YÖNETİMİ: Google Maps API (Paralı) olmadığı için açık kaynak Nominatim kullanıyoruz.
+        // Nominatim uzun ve spesifik (kat 2, no 26) adreslerde hata verir.
+        // Bu yüzden adresi Regex ile temizliyor, sadece sokak/mahalle bırakıyoruz.
+        let temizAdres = adres
+            .replace(/no\s*:?\s*\d+/gi, '')
+            .replace(/kat\s*:?\s*\d+/gi, '')
+            .replace(/daire\s*:?\s*\d+/gi, '')
+            .replace(/d\s*:\s*\d+/gi, '')
+            .replace(/iç\s*kapı\s*:?\s*\d+/gi, '')
+            .replace(/blok/gi, '')
+            .trim();
+
+        // FALLBACK SİSTEMİ: Önce temiz adresi ara, bulamazsa direkt ilçe merkezine at. (Asla Hata Verme!)
+        let sorgular = [
+            `${temizAdres}, ${ilce}, ${il}`,
+            `${ilce}, ${il}`
+        ];
+
+        let found = false;
+
+        for (let q of sorgular) {
+            try {
+                let url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&countrycodes=tr&limit=1`;
+                let res = await fetch(url);
+                let data = await res.json();
+                
                 if(data.length > 0) {
-                    var lat = parseFloat(data[0].lat); var lon = parseFloat(data[0].lon);
+                    var lat = parseFloat(data[0].lat); 
+                    var lon = parseFloat(data[0].lon);
                     document.getElementById('input-lat').value = lat.toFixed(6);
                     document.getElementById('input-lng').value = lon.toFixed(6);
                     
                     var yeniNokta = new L.LatLng(lat, lon);
-                    marker.setLatLng(yeniNokta); map.flyTo(yeniNokta, 16);
+                    marker.setLatLng(yeniNokta); 
+                    map.flyTo(yeniNokta, 16);
                     
-                    // Mesafeleri güncelle!
                     mesafeleriGuncelle();
 
                     btn.classList.replace('btn-warning', 'btn-success');
-                    btn.innerHTML = '✅ Bölge Bulundu!';
+                    btn.innerHTML = '✅ Nokta Atışı Yapıldı!';
                     setTimeout(() => { btn.classList.replace('btn-success', 'btn-warning'); btn.innerHTML = originalText; }, 3000);
-                } else { alert("🛑 Tam konum bulunamadı, lütfen haritadan manuel işaretleyin."); btn.innerHTML = originalText; }
-            }).finally(() => { btn.disabled = false; });
+                    
+                    found = true;
+                    break; // Noktayı bulduk, diğer sorgulara gerek yok.
+                }
+            } catch (err) {
+                console.error("Geocoding Hatası: ", err);
+            }
+        }
+
+        if (!found) {
+            alert("🛑 Uydu haritasında tam konum tespit edilemedi. Lütfen iğneyi manuel olarak sürükleyin."); 
+            btn.innerHTML = originalText; 
+        }
+
+        btn.disabled = false;
     });
 
     // 4. ÇAĞRI SEÇİLİNCE FORMU DOLDUR VE MESAFELERİ YENİDEN HESAPLA

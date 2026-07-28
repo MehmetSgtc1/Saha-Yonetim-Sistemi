@@ -164,6 +164,15 @@
                 <h5 class="modal-title fw-bold">➕ Yeni Envanter Kaydı</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
+            @if ($errors->any())
+                <div style="color: red;">
+                    <ul>
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
             <form action="/envanter-ekle" method="POST">
                 @csrf
                 <div class="modal-body p-4">

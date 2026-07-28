@@ -27,6 +27,14 @@ class ArizaController extends Controller
     }
 
     public function cagriKaydet(Request $request) {
+        $request->validate([
+        'il' => 'required|string|max:100',
+        'ilce' => 'required|string|max:100',
+        'acik_adres' => 'required|string|max:500',
+        'sorun_tanimi' => 'required|string|max:1000',
+        'lat' => 'nullable|numeric|between:-90,90',
+        'lng' => 'nullable|numeric|between:-180,180',
+        ]);
         $ariza = new \App\Models\ArizaTalebi();
         
         $ariza->il = $request->il;
@@ -36,10 +44,10 @@ class ArizaController extends Controller
         $ariza->durum = 'Beklemede';
         $ariza->user_id = null; 
         
-        // Çağrı merkezi tam koordinat bilmediği için veritabanı çökmesin diye varsayılan değer atıyoruz
+        // Çağrı merkezinden harita ile seçilen konumu kaydediyoruz
         $ariza->nokta_tipi = 'Müşteri Çağrısı';
-        $ariza->lat = '0';
-        $ariza->lng = '0';
+        $ariza->lat = $request->lat ?? '0';
+        $ariza->lng = $request->lng ?? '0';
         
         $ariza->save();
 
@@ -50,32 +58,63 @@ class ArizaController extends Controller
     // --- MÜHENDİS SAHA İŞLEMLERİ ---
 
     public function muhendisListesi() 
-    {
-        // Eski 'bolge' ilişkisi (with) silindi, çünkü artık direkt tablo içinde
-        $arizalar = \App\Models\ArizaTalebi::with('cihaz')
-                                        ->where('user_id', auth()->id())
-                                        ->where('durum', '!=', 'Tamamlandı')
-                                        ->get();
-                                        
-        $malzemeler = \App\Models\Malzeme::all(); 
-        
-        return view('muhendis_paneli', compact('arizalar', 'malzemeler'));
-    }
+{
+    $arizalar = \App\Models\ArizaTalebi::with('cihaz')
+                                    ->where('user_id', auth()->id())
+                                    ->where('durum', '!=', 'Tamamlandı')
+                                    ->get();
+                                    
+    $malzemeler = \App\Models\Malzeme::all(); 
+
+    // --- BUGÜNKÜ GÖREVLERİM İSTATİSTİKLERİ ---
+    $bugunTamamlanan = \App\Models\ArizaTalebi::where('user_id', auth()->id())
+                            ->where('durum', 'Tamamlandı')
+                            ->whereDate('updated_at', today())
+                            ->count();
+
+    $bekleyenGorev = \App\Models\ArizaTalebi::where('user_id', auth()->id())
+                            ->whereIn('durum', ['Beklemede', 'İşlemde', 'Parça Bekliyor'])
+                            ->count();
+
+    $buAyTamamlanan = \App\Models\ArizaTalebi::where('user_id', auth()->id())
+                            ->where('durum', 'Tamamlandı')
+                            ->whereMonth('updated_at', now()->month)
+                            ->whereYear('updated_at', now()->year)
+                            ->count();
+    
+    return view('muhendis_paneli', compact('arizalar', 'malzemeler', 'bugunTamamlanan', 'bekleyenGorev', 'buAyTamamlanan'));
+}
 
     public function konumGuncelle(Request $request) {
-        if(auth()->check()) {
-            auth()->user()->update([
-                'lat' => $request->lat,
-                'lng' => $request->lng
-            ]);
-            return response()->json(['status' => 'success']);
-        }
+    if(auth()->check()) {
+
+        $request->validate([
+            'lat' => 'required|numeric|between:-90,90',
+            'lng' => 'required|numeric|between:-180,180',
+        ]);
+
+        auth()->user()->update([
+            'lat' => $request->lat,
+            'lng' => $request->lng,
+        ]);
+        return response()->json(['status' => 'success']);
+    }
+    return response()->json(['status' => 'error'], 401);
+}
+    public function personelKonum($id)
+    {
+        $user = \App\Models\User::findOrFail($id);
+        return response()->json(['lat' => $user->lat, 'lng' => $user->lng]);
     }
 
     public function iseBasla(Request $request, $id) 
     {
-        $ariza = \App\Models\ArizaTalebi::findOrFail($id); // 'with(bolge)' silindi
-        
+        $ariza = \App\Models\ArizaTalebi::findOrFail($id); 
+        // GÜVENLİK: Bu arıza gerçekten bu kullanıcıya mı atanmış?
+        if ($ariza->user_id != auth()->id()) {
+            abort(403, 'Bu arıza size atanmamış, işlem yapamazsınız.');
+        }
+
         // 1. MÜHENDİSİN ANLIK KONUMUNU ALIYORUZ
         $muhendisLat = $request->lat;
         $muhendisLng = $request->lng;
@@ -113,7 +152,7 @@ class ArizaController extends Controller
     $user->save();
 
     return redirect()->back()->with('basari', 'Görevinize başarıyla başladınız. Kolay gelsin!');
-}
+    }
 
     /**
      * HAVERSINE FORMÜLÜ İLE MESAFE HESAPLAMA
@@ -133,6 +172,9 @@ class ArizaController extends Controller
         $ariza = ArizaTalebi::find($id);
         
         if ($ariza) {
+            if ($ariza->user_id != auth()->id()) {
+            abort(403, 'Bu arıza size atanmamış, işlem yapamazsınız.');
+            }
             // Fotoğraf kaydetme (varsa)
             if($request->hasFile('bitis_foto')) {
                 $path = $request->file('bitis_foto')->store('arizalar', 'public');
@@ -151,8 +193,11 @@ class ArizaController extends Controller
             if($request->has('malzemeler')) {
                 foreach ($request->malzemeler as $malzemeId => $miktar) {
                     if ($miktar > 0) {
-                        $ariza->malzemeler()->attach($malzemeId, ['miktar' => $miktar]);
-                        Malzeme::find($malzemeId)->decrement('stok_miktari', $miktar);
+                        $malzeme = Malzeme::find($malzemeId);
+                        if ($malzeme) {
+                            $ariza->malzemeler()->attach($malzemeId, ['miktar' => $miktar]);
+                            $malzeme->decrement('stok_miktari', $miktar);
+                        }
                     }
                 }
             }
@@ -164,15 +209,24 @@ class ArizaController extends Controller
     // --- ADMİN OPERASYON İŞLEMLERİ ---
 
     public function olusturForm() {
-        // Eski 'with(bolge)' kaldırıldı
         $bekleyenTalepler = ArizaTalebi::whereNull('user_id')->get();
-        $personeller = User::whereIn('rol', ['Muhendis', 'Teknisyen'])->get();
+        $personeller = User::whereHas('rol', function($q) {
+            $q->whereIn('isim', ['Mühendis', 'Teknisyen']);
+        })->get();
         return view('ariza_olustur', compact('bekleyenTalepler', 'personeller'));
     }
 
     // YENİ DİNAMİK ARIZA OLUŞTURMA VE GÜNCELLEME FONKSİYONU
     public function kaydet(Request $request) {
         
+        $request->validate([
+            "sorun_tanimi"=>"required|string|max:1000",
+            "il"=>"required|string|max:25",
+            "ilce"=>"required|string|max:50",
+            "acik_adres"=>"required|string|max:1000",
+            "lat"=>"nullable|numeric|between:-90,90",
+            "lng"=>"nullable|numeric|between:-180,180",
+        ]);
         // Eğer formdan bir çağrı (ariza_id) seçildiyse onu bul ve güncelle, seçilmediyse SIFIRDAN YENİ oluştur
         if ($request->filled('ariza_id')) {
             $ariza = \App\Models\ArizaTalebi::findOrFail($request->ariza_id);
@@ -200,6 +254,10 @@ class ArizaController extends Controller
     public function beklemeyeAl(Request $request, $id) 
     {
         $ariza = ArizaTalebi::findOrFail($id);
+        // GÜVENLİK: Bu arıza gerçekten bu kullanıcıya mı atanmış?
+        if ($ariza->user_id != auth()->id()) {
+            abort(403, 'Bu arıza size atanmamış, işlem yapamazsınız.');
+        }
         $ariza->durum = 'Parça Bekliyor'; 
         $ariza->cozum_notu = "⏳ BEKLETİLİYOR: " . $request->bekleme_sebebi;
         $ariza->save();
@@ -222,11 +280,13 @@ class ArizaController extends Controller
         }
 
         // 2. Sahadaki "Müsait" olan ve konumu bilinen personelleri getir
-        $musaitPersoneller = \App\Models\User::whereIn('rol', ['Muhendis', 'Teknisyen'])
-                                        ->where('durum', 'Musait')
-                                        ->whereNotNull('lat')
-                                        ->whereNotNull('lng')
-                                        ->get();
+       $musaitPersoneller = \App\Models\User::whereHas('rol', function($q) {
+                                    $q->whereIn('isim', ['Mühendis', 'Teknisyen']);
+                                })
+                                ->where('durum', 'Musait')
+                                ->whereNotNull('lat')
+                                ->whereNotNull('lng')
+                                ->get();
 
         // Müsait kimse yoksa uyarı ver
         if ($musaitPersoneller->isEmpty()) {
@@ -375,7 +435,7 @@ class ArizaController extends Controller
 
         if ($ariza) {
             $ariza->delete();
-            return redirect()->back()->with('basari', 'Arıza kaydı sistemden kalıcı olarak silindi.');
+            return redirect()->back()->with('basari', 'Arıza kaydı silindi.');
         }
 
         return redirect()->back()->with('hata', 'Kayıt bulunamadı!');
@@ -412,20 +472,32 @@ class ArizaController extends Controller
     // --- 2. YENİ ENVANTER EKLEME ---
     public function envanterEkle(Request $request)
     {
-        $malzeme = new \App\Models\Malzeme();
-        $malzeme->isim = $request->isim;
-        $malzeme->stok_miktari = $request->stok_miktari;
-        $malzeme->birim = $request->birim; // Adet, Metre, Kutu vb.
-        $malzeme->save();
+    $request->validate([
+        'isim' => 'required|string|max:255',
+        'stok_miktari' => 'required|numeric|min:1',
+        'birim' => 'required|string|max:50',
+    ]);
 
-        return redirect()->back()->with('basari', 'Yeni malzeme başarıyla stoka eklendi.');
+    $malzeme = new \App\Models\Malzeme();
+    $malzeme->isim = $request->isim;
+    $malzeme->stok_miktari = $request->stok_miktari;
+    $malzeme->birim = $request->birim;
+    $malzeme->save();
+
+    return redirect()->back()->with('basari', 'Yeni malzeme başarıyla stoka eklendi.');
     }
 
     // --- 3. ENVANTER SİLME ---
     public function envanterSil($id)
     {
-        \App\Models\Malzeme::find($id)->delete();
-        return redirect()->back()->with('basari', 'Malzeme sistemden kalıcı olarak silindi.');
+        $malzeme = \App\Models\Malzeme::find($id);
+
+        if ($malzeme) {
+            $malzeme->delete();
+            return redirect()->back()->with('basari', 'Malzeme sistemden silindi.');
+        }
+
+        return redirect()->back()->with('hata', 'Silinmek istenen malzeme bulunamadı.');
     }
 
     // --- 4. PERSONEL TALEBİNİ ONAYLAMA VEYA REDDETME ---
@@ -441,7 +513,10 @@ class ArizaController extends Controller
     }
     // --- 5. MEVCUT ENVANTERİN STOKUNU HIZLICA ARTIRMA ---
     public function stokArtir(Request $request, $id)
-    {
+    {   
+        $request->validate([
+        'eklenecek_miktar' => 'required|numeric|min:1',
+        ]);
         $malzeme = \App\Models\Malzeme::find($id);
         if($malzeme && $request->eklenecek_miktar > 0) {
             $malzeme->stok_miktari += $request->eklenecek_miktar;
@@ -449,6 +524,21 @@ class ArizaController extends Controller
             return redirect()->back()->with('basari', $malzeme->isim . ' stokuna başarıyla ' . $request->eklenecek_miktar . ' ' . $malzeme->birim . ' eklendi.');
         }
         return redirect()->back()->with('hata', 'Stok artırma işlemi başarısız oldu.');
+    }
+    public function konumTalepEt($id)
+    {
+        $user = \App\Models\User::findOrFail($id);
+        $user->konum_talep_edildi = true;
+        $user->save();
+
+        return response()->json(['status' => 'talep gönderildi']);
+    }
+    public function konumTalepKontrol()
+    {
+        if (!auth()->check()) return response()->json(['talep' => false]);
+
+        $user = auth()->user();
+        return response()->json(['talep' => (bool) $user->konum_talep_edildi]);
     }
     
     
