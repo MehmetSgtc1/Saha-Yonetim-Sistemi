@@ -39,8 +39,11 @@
                                     data-sorun="{{ $talep->sorun_tanimi }}"
                                     data-il="{{ $talep->il }}"
                                     data-ilce="{{ $talep->ilce }}"
-                                    data-adres="{{ $talep->acik_adres }}">
-                                    #{{ $talep->id }} - {{ $talep->il }} / {{ $talep->ilce }} (Müşteri Çağrısı)
+                                    data-adres="{{ $talep->acik_adres }}"
+                                    data-lat="{{ $talep->lat }}"
+                                    data-lng="{{ $talep->lng }}"
+                                    data-nokta-tipi="{{ $talep->nokta_tipi }}">
+                                    #{{ $talep->id }} - {{ $talep->il }} / {{ $talep->ilce }} ({{ $talep->nokta_tipi }})
                                 </option>
                             @endforeach
                         </select>
@@ -90,12 +93,12 @@
                         <div class="col-md-6 mb-3">
                             <label class="form-label fw-bold">Arıza Nokta Tipi</label>
                             <select name="nokta_tipi" class="form-select" required>
-                                <option value="Müşteri Binası">Müşteri Binası</option>
-                                <option value="Saha Dolabı (Tip-7)">Saha Dolabı (Tip-7)</option>
-                                <option value="Saha Dolabı (Tip-23)">Saha Dolabı (Tip-23)</option>
-                                <option value="Fiber Dağıtım Kutusu">Fiber Dağıtım Kutusu</option>
-                                <option value="Ana Trafo">Ana Trafo</option>
-                                <option value="Direk">Direk</option>
+                                <option value="Ev">🏠 Ev</option>
+                                <option value="İşyeri">🏢 İşyeri</option>
+                                <option value="Trafo">⚡ Trafo</option>
+                                <option value="Direk">🔌 Elektrik Direği</option>
+                                <option value="Bina">🏗️ Bina/Apartman</option>
+                                <option value="Diğer">📍 Diğer</option>
                             </select>
                         </div>
                         <div class="col-md-6 mb-3">
@@ -286,6 +289,27 @@ document.addEventListener("DOMContentLoaded", function() {
             
             let adres = selected.getAttribute('data-adres');
             document.getElementById('input-adres').value = (adres && adres !== 'Belirtilmedi') ? adres : '';
+        
+            let lat = parseFloat(selected.getAttribute('data-lat'));
+            let lng = parseFloat(selected.getAttribute('data-lng'));
+
+            if (lat && lng) {
+                var yeniNokta = new L.LatLng(lat, lng);
+                marker.setLatLng(yeniNokta);
+                map.flyTo(yeniNokta, 16);
+
+                document.getElementById('input-lat').value = lat.toFixed(6);
+                document.getElementById('input-lng').value = lng.toFixed(6);
+
+                mesafeleriGuncelle();
+            }
+
+            // YENİ EKLENEN KISIM
+            let notaTipi = selected.getAttribute('data-nokta-tipi');
+            if (notaTipi) {
+                document.querySelector('select[name="nokta_tipi"]').value = notaTipi;
+            }
+
         } else { 
             document.getElementById('input-sorun').value = '';
             document.getElementById('input-il').value = '';

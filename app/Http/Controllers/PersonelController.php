@@ -44,7 +44,7 @@ class PersonelController extends Controller
             'yas' => $request->yas,
         ]);
 
-        return redirect()->back()->with('basari', 'Yeni personel başarıyla eklendi.');
+        return redirect()->back()->with('basari',$request->isim. ' İsimli yeni personel başarıyla eklendi.');
     }
 
     /**
@@ -67,6 +67,6 @@ class PersonelController extends Controller
         }
 
         $user->delete();
-        return redirect()->back()->with('basari', 'Personel başarıyla silindi.');
+        return redirect()->back()->with('basari', $request->isim. ' İsimli personel başarıyla silindi.');
     }
 }

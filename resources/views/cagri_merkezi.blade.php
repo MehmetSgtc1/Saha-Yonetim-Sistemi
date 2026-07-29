@@ -32,6 +32,18 @@
                             <input type="text" id="input-ilce" name="ilce" class="form-control" placeholder="Örn: Şehitkamil" required>
                         </div>
                     </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Arıza Tipi</label>
+                        <select name="nokta_tipi" class="form-control" required>
+                            <option value="">-- Seçiniz --</option>
+                            <option value="Ev">🏠 Ev</option>
+                            <option value="İşyeri">🏢 İşyeri</option>
+                            <option value="Trafo">⚡ Trafo</option>
+                            <option value="Direk">🔌 Elektrik Direği</option>
+                            <option value="Bina">🏗️ Bina/Apartman</option>
+                            <option value="Diğer">📍 Diğer</option>
+                        </select>
+                    </div>
                     
                     <div class="mb-4">
                         <label class="form-label text-muted small fw-bold">Tam Açık Adres</label>

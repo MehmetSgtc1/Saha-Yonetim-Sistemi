@@ -1,9 +1,8 @@
 <?php
 
 namespace App\Http\Controllers;
-
+use Illuminate\Support\Facades\Http;
 use App\Models\ArizaTalebi;
-use App\Models\Cihaz;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
@@ -28,13 +27,13 @@ class ArizaController extends Controller
 
     public function cagriKaydet(Request $request) {
         $request->validate([
-        'il' => 'required|string|max:100',
-        'ilce' => 'required|string|max:100',
-        'acik_adres' => 'required|string|max:500',
-        'sorun_tanimi' => 'required|string|max:1000',
-        'lat' => 'nullable|numeric|between:-90,90',
-        'lng' => 'nullable|numeric|between:-180,180',
+            'il' => 'required|string|max:100',
+            'ilce' => 'required|string|max:100',
+            'acik_adres' => 'required|string|max:500',
+            'sorun_tanimi' => 'required|string|max:1000',
+            'nokta_tipi' => 'required|string|max:100',
         ]);
+
         $ariza = new \App\Models\ArizaTalebi();
         
         $ariza->il = $request->il;
@@ -43,64 +42,75 @@ class ArizaController extends Controller
         $ariza->sorun_tanimi = $request->sorun_tanimi;
         $ariza->durum = 'Beklemede';
         $ariza->user_id = null; 
-        
-        // Çağrı merkezinden harita ile seçilen konumu kaydediyoruz
-        $ariza->nokta_tipi = 'Müşteri Çağrısı';
-        $ariza->lat = $request->lat ?? '0';
-        $ariza->lng = $request->lng ?? '0';
+        $ariza->nokta_tipi = $request->nokta_tipi;
+
+        // Adresi otomatik olarak koordinata çevir
+        $konum = $this->adresiKoordinataCevir($request->il, $request->ilce, $request->acik_adres);
+
+        if ($konum['bulundu']) {
+            $ariza->lat = $konum['lat'];
+            $ariza->lng = $konum['lng'];
+        } else {
+            // Adres bulunamazsa, admin haritadan elle işaretleyebilsin diye 0 bırakıyoruz
+            $ariza->lat = '0';
+            $ariza->lng = '0';
+        }
         
         $ariza->save();
 
-        // Mesajın ekranda görünmesi için 'success' yerine 'basari' kullandık
-        return redirect()->back()->with('basari', '📞 Müşteri çağrısı sisteme başarıyla eklendi! Yönetim ekranından akıllı atama yapabilirsiniz.');
+        $mesaj = $konum['bulundu'] 
+            ? '📞 Müşteri çağrısı sisteme eklendi ve konum otomatik olarak bulundu!' 
+            : '📞 Müşteri çağrısı eklendi, ancak adres otomatik konumlandırılamadı — admin panelinden elle işaretlenmesi gerekebilir.';
+
+        return redirect()->back()->with('basari', $mesaj);
     }
 
     // --- MÜHENDİS SAHA İŞLEMLERİ ---
 
     public function muhendisListesi() 
-{
-    $arizalar = \App\Models\ArizaTalebi::with('cihaz')
-                                    ->where('user_id', auth()->id())
-                                    ->where('durum', '!=', 'Tamamlandı')
-                                    ->get();
-                                    
-    $malzemeler = \App\Models\Malzeme::all(); 
+    {
+        $arizalar = \App\Models\ArizaTalebi::with('cihaz')
+                                        ->where('user_id', auth()->id())
+                                        ->where('durum', '!=', 'Tamamlandı')
+                                        ->get();
+                                        
+        $malzemeler = \App\Models\Malzeme::all(); 
 
-    // --- BUGÜNKÜ GÖREVLERİM İSTATİSTİKLERİ ---
-    $bugunTamamlanan = \App\Models\ArizaTalebi::where('user_id', auth()->id())
-                            ->where('durum', 'Tamamlandı')
-                            ->whereDate('updated_at', today())
-                            ->count();
+        // --- BUGÜNKÜ GÖREVLERİM İSTATİSTİKLERİ ---
+        $bugunTamamlanan = \App\Models\ArizaTalebi::where('user_id', auth()->id())
+                                ->where('durum', 'Tamamlandı')
+                                ->whereDate('updated_at', today())
+                                ->count();
 
-    $bekleyenGorev = \App\Models\ArizaTalebi::where('user_id', auth()->id())
-                            ->whereIn('durum', ['Beklemede', 'İşlemde', 'Parça Bekliyor'])
-                            ->count();
+        $bekleyenGorev = \App\Models\ArizaTalebi::where('user_id', auth()->id())
+                                ->whereIn('durum', ['Beklemede', 'İşlemde', 'Parça Bekliyor'])
+                                ->count();
 
-    $buAyTamamlanan = \App\Models\ArizaTalebi::where('user_id', auth()->id())
-                            ->where('durum', 'Tamamlandı')
-                            ->whereMonth('updated_at', now()->month)
-                            ->whereYear('updated_at', now()->year)
-                            ->count();
-    
-    return view('muhendis_paneli', compact('arizalar', 'malzemeler', 'bugunTamamlanan', 'bekleyenGorev', 'buAyTamamlanan'));
-}
+        $buAyTamamlanan = \App\Models\ArizaTalebi::where('user_id', auth()->id())
+                                ->where('durum', 'Tamamlandı')
+                                ->whereMonth('updated_at', now()->month)
+                                ->whereYear('updated_at', now()->year)
+                                ->count();
+        
+        return view('muhendis_paneli', compact('arizalar', 'malzemeler', 'bugunTamamlanan', 'bekleyenGorev', 'buAyTamamlanan'));
+    }
 
     public function konumGuncelle(Request $request) {
-    if(auth()->check()) {
+        if(auth()->check()) {
 
-        $request->validate([
-            'lat' => 'required|numeric|between:-90,90',
-            'lng' => 'required|numeric|between:-180,180',
-        ]);
+            $request->validate([
+                'lat' => 'required|numeric|between:-90,90',
+                'lng' => 'required|numeric|between:-180,180',
+            ]);
 
-        auth()->user()->update([
-            'lat' => $request->lat,
-            'lng' => $request->lng,
-        ]);
-        return response()->json(['status' => 'success']);
+            auth()->user()->update([
+                'lat' => $request->lat,
+                'lng' => $request->lng,
+            ]);
+            return response()->json(['status' => 'success']);
+        }
+        return response()->json(['status' => 'error'], 401);
     }
-    return response()->json(['status' => 'error'], 401);
-}
     public function personelKonum($id)
     {
         $user = \App\Models\User::findOrFail($id);
@@ -166,7 +176,59 @@ class ArizaController extends Controller
         $earthRadius = 6371000; // Dünya yarıçapı (metre)
         return $earthRadius * $c; 
     }
+    private function adresiKoordinataCevir($il, $ilce, $acikAdres)
+{
+    // Büyük harfli Türkçe metni normal (Title Case) hale getir - Nominatim daha iyi eşleştiriyor
+    $il = mb_convert_case(mb_strtolower($il, 'UTF-8'), MB_CASE_TITLE, 'UTF-8');
+    $ilce = mb_convert_case(mb_strtolower($ilce, 'UTF-8'), MB_CASE_TITLE, 'UTF-8');
 
+    // Adresi temizle: kat, no, daire gibi Nominatim'in çözemediği detayları çıkar
+    $temizAdres = preg_replace('/no\s*:?\s*\d+/i', '', $acikAdres);
+    $temizAdres = preg_replace('/kat\s*:?\s*\d+/i', '', $temizAdres);
+    $temizAdres = preg_replace('/daire\s*:?\s*\d+/i', '', $temizAdres);
+    $temizAdres = preg_replace('/d\s*:\s*\d+/i', '', $temizAdres);
+    $temizAdres = preg_replace('/iç\s*kapı\s*:?\s*\d+/i', '', $temizAdres);
+    $temizAdres = preg_replace('/blok/i', '', $temizAdres);
+    $temizAdres = trim($temizAdres);
+
+    // 3 katmanlı fallback: tam adres -> ilçe/il -> sadece il (en kötü ihtimalde bile il merkezine düşsün)
+    $sorgular = [
+        "{$temizAdres}, {$ilce}, {$il}, Türkiye",
+        "{$ilce}, {$il}, Türkiye",
+        "{$il}, Türkiye",
+    ];
+
+    foreach ($sorgular as $sorgu) {
+        try {
+            $response = Http::withHeaders([
+                'User-Agent' => 'StajSistemiFSM/1.0'
+            ])->get('https://nominatim.openstreetmap.org/search', [
+                'q' => $sorgu,
+                'format' => 'json',
+                'limit' => 1,
+                'countrycodes' => 'tr',
+            ]);
+
+            \Log::info('Nominatim isteği: ' . $sorgu);
+            \Log::info('Nominatim cevabı: ' . $response->body());
+
+            $sonuc = $response->json();
+
+            if (!empty($sonuc)) {
+                return [
+                    'lat' => $sonuc[0]['lat'],
+                    'lng' => $sonuc[0]['lon'],
+                    'bulundu' => true,
+                ];
+            }
+        } catch (\Exception $e) {
+            \Log::error('Nominatim hatası: ' . $e->getMessage());
+        }
+    }
+
+    return ['lat' => null, 'lng' => null, 'bulundu' => false];
+}
+    
     public function tamamla(Request $request, $id) 
     {
         $ariza = ArizaTalebi::find($id);
