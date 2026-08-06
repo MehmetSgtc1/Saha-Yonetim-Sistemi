@@ -69,8 +69,7 @@ class ArizaController extends Controller
 
     public function muhendisListesi() 
     {
-        $arizalar = \App\Models\ArizaTalebi::with('cihaz')
-                                        ->where('user_id', auth()->id())
+        $arizalar = \App\Models\ArizaTalebi::where('user_id', auth()->id())
                                         ->where('durum', '!=', 'Tamamlandı')
                                         ->get();
                                         

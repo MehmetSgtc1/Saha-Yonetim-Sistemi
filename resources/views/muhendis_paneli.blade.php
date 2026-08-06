@@ -104,8 +104,8 @@
                                         </div>
                                     </div>
                                     <div class="bg-white p-3 rounded-3 mb-4 border-0 shadow-sm">
-                                        <label class="form-label fw-bold text-dark mb-2">📷 Başlangıç Fotoğrafı (Zorunlu Değil)</label>
-                                        <input type="file" name="baslangic_foto" class="form-control form-control-lg bg-light" accept="image/*">
+                                        <label for="baslangic_foto_{{ $a->id }}" class="form-label fw-bold text-dark mb-2">📷 Başlangıç Fotoğrafı (Zorunlu Değil)</label>
+                                        <input type="file" id="baslangic_foto_{{ $a->id }}" name="baslangic_foto" class="form-control form-control-lg bg-light" accept="image/*" capture="environment">
                                     </div>
                                     <button type="submit" class="btn btn-primary btn-lg w-100 fw-bold submit-btn shadow rounded-pill">
                                         🚀 İşe Başla (Konumu Doğrula)
@@ -165,8 +165,8 @@
                                     <div class="p-3 mb-4 rounded-3 border-0 shadow-sm bg-white">
                                         <h6 class="fw-bold text-success mb-3"><span class="fs-5 me-2">📝</span>Çözüm Raporu</h6>
                                         <div class="mb-3">
-                                            <label class="text-muted small fw-bold mb-1">📷 Bitiş Fotoğrafı (Zorunlu)</label>
-                                            <input type="file" name="bitis_foto" class="form-control bg-light" required accept="image/*">
+                                            <label for="bitis_foto_{{ $a->id }}" class="text-muted small fw-bold mb-1">📷 Bitiş Fotoğrafı (Zorunlu)</label>
+                                            <input type="file" id="bitis_foto_{{ $a->id }}" name="bitis_foto" class="form-control bg-light" required accept="image/*" capture="environment">
                                         </div>
                                         <div>
                                             <label class="text-muted small fw-bold mb-1">Sorun Nasıl Giderildi?</label>
