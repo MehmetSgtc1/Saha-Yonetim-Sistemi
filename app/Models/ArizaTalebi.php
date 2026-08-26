@@ -39,4 +39,10 @@ class ArizaTalebi extends Model
     {
         return $this->belongsTo(User::class, 'user_id');
     }
+
+    // Arızanın ilgili olduğu cihazı bağlayan ilişki
+    public function cihaz()
+    {
+        return $this->belongsTo(Cihaz::class, 'cihaz_id');
+    }
 }

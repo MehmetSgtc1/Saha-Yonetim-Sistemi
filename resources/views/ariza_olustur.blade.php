@@ -66,9 +66,9 @@
                                         data-lat="{{ $personel->lat }}" 
                                         data-lng="{{ $personel->lng }}"
                                         data-name="{{ $personel->name }}"
-                                        data-rol="{{ $personel->rol }}"
+                                        data-rol="{{ $personel->rol ? $personel->rol->isim : 'Belirtilmemiş' }}"
                                         data-durum="{{ $personel->durum }}">
-                                    {{ $personel->name }} ({{ $personel->rol }}) - {{ $personel->durum }}
+                                    {{ $personel->name }} ({{ $personel->rol ? $personel->rol->isim : 'Belirtilmemiş' }}) - {{ $personel->durum }}
                                 </option>
                             @endforeach
                         </select>

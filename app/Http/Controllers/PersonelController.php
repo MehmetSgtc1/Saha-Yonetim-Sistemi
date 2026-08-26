@@ -41,7 +41,7 @@ class PersonelController extends Controller
             'email' => $request->email,
             'password' => bcrypt($request->sifre),
             'rol_id' => $request->rol_id,
-            'yas' => $request->yas,
+            'dogum_tarihi' => now()->subYears($request->yas)->format('Y-m-d'),
         ]);
 
         return redirect()->back()->with('basari',$request->isim. ' İsimli yeni personel başarıyla eklendi.');
@@ -51,7 +51,7 @@ class PersonelController extends Controller
      * 3. PERSONEL SİL (GET veya POST / rotaya göre değişir)
      * Gelen ID'ye ait personeli veritabanından bulur ve kalıcı olarak siler.
      */
-    public function sil($id)
+    public function sil($id ,Request $request)
     {
         $user = \App\Models\User::find($id);
 
@@ -67,6 +67,6 @@ class PersonelController extends Controller
         }
 
         $user->delete();
-        return redirect()->back()->with('basari', $request->isim. ' İsimli personel başarıyla silindi.');
+        return redirect()->back()->with('basari', $user->name . ' İsimli personel başarıyla silindi.');
     }
 }
